@@ -23,7 +23,13 @@ Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScri
 
 De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill](docs/professional-development.md) leggen de werkwijze vast. De skill is projectlokaal geplaatst; een globale gebruikersinstallatie was niet mogelijk in de alleen-lezen gebruikersmap van deze Cloudomgeving.
 
-Stop de ontwikkelserver voordat je `npm run preview` start. Om de game te publiceren kun je de inhoud van `dist/` aanbieden met iedere statische webhost. Serveer vanaf de hoofdroute `/`. Een `file://`-URL wordt door moderne modulebrowsers niet ondersteund; de speler hoeft niets te installeren, maar de bestanden moeten via HTTP(S) worden aangeboden.
+Stop de ontwikkelserver voordat je `npm run preview` start. Om de game te publiceren kun je de inhoud van `dist/` aanbieden met iedere statische webhost. Serveer vanaf de hoofdroute `/`. De gewone `dist/index.html` heeft HTTP(S) nodig. De zelfstandige versie hieronder kun je wel direct als lokaal bestand openen.
+
+## Spelen zonder portaal of installatie
+
+Iedere build maakt ook **`dist/Sander-Kat.html`**. Dat ene bestand bevat de engine, wereld, sprites, lettertypen en licenties. Download het, sla het op en open het in Chrome of Edge; een account, webserver of installatie is niet nodig. Dit is de handige fallback als een Cloud-preview toegang weigert.
+
+Met `npm run test:standalone` controleer je het zelfstandige bestand via een interne HTTP-testserver: starten, bewegen, een spoor vinden, opslaan/herladen en het dagboek, zonder aanvullende bestanden of diensten. Met `SANDER_STANDALONE_FILE=1` kun je dezelfde test direct via `file://` uitvoeren waar de browser dat toestaat. De beheerde Cloud-browser blokkeert die lokale bestandsroute; rechtstreekse bestandsopening is hier daarom niet bevestigd. Bewaar het HTML-bestand op dezelfde plek om dezelfde lokale save te blijven gebruiken; browsergedrag bij lokale bestanden kan verschillen.
 
 ## Wat is speelbaar?
 
