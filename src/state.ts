@@ -1,13 +1,19 @@
-import { CLUES, CONFIG, type Skill } from './data.ts';
+import { BOSS_IDS, CHALLENGES, CLUES, CONFIG, type Skill } from './data.ts';
+import { HINT_COST, HELP_COST, completionFish, isWorldFish } from './economy.ts';
 
 export interface SaveState {
   version: 1;
+  economyVersion: 2;
+  chapter: number;
   introSeen: boolean;
   clues: string[];
   completed: number[];
   medallions: number[];
   fish: number;
   collectedFish: number[];
+  assistance: number[];
+  hints: number[];
+  worldClues: string[];
   health: number;
   checkpoint: { x: number; y: number };
   explored: string[];
@@ -27,12 +33,17 @@ export interface SaveState {
 export function freshSave(): SaveState {
   return {
     version: 1,
+    economyVersion: 2,
+    chapter: 0,
     introSeen: false,
     clues: [],
     completed: [],
     medallions: [],
     fish: 0,
     collectedFish: [],
+    assistance: [],
+    hints: [],
+    worldClues: [],
     health: 3,
     checkpoint: { x: 725, y: 580 },
     explored: [],
@@ -62,7 +73,23 @@ export function validateSave(raw: unknown): SaveState {
     typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   d.completed = ids(s.completed, 1, 24);
   d.medallions = ids(s.medallions, 1, 6);
-  d.collectedFish = ids(s.collectedFish, 0, 1000);
+  // Old roof fish (0..8) remain collected, but cannot be awarded again.
+  d.collectedFish = ids(s.collectedFish, 0, 111).filter((id) => id <= 8 || isWorldFish(id));
+  d.assistance = ids(s.assistance, 1, 24);
+  d.hints = ids(s.hints, 1, 24);
+  d.worldClues = Array.isArray(s.worldClues)
+    ? [
+        ...new Set(
+          s.worldClues.filter(
+            (clue) => typeof clue === 'string' && /^[a-zA-Z0-9._:-]{1,80}$/.test(clue),
+          ),
+        ),
+      ].slice(0, 200)
+    : [];
+  d.chapter =
+    typeof s.chapter === 'number' && Number.isInteger(s.chapter) && s.chapter >= 0 && s.chapter <= 5
+      ? s.chapter
+      : 0;
   d.clues = Array.isArray(s.clues)
     ? [
         ...new Set(
@@ -75,7 +102,9 @@ export function validateSave(raw: unknown): SaveState {
   d.explored = Array.isArray(s.explored)
     ? s.explored.filter((c) => typeof c === 'string' && /^\d{1,2},\d{1,2}$/.test(c)).slice(0, 2000)
     : [];
-  d.fish = Math.floor(finite(s.fish, 0, 0, 9999));
+  // Legacy balances are grandfathered: changing the earning rules never confiscates fish.
+  // The 42-fish limit describes new-game earnings, not a balance cap on old saves.
+  d.fish = Math.floor(finite(s.fish, 0, 0, Number.MAX_SAFE_INTEGER));
   d.health = Math.ceil(finite(s.health, 3, 1, 3));
   d.checkpoint = {
     x: finite(s.checkpoint?.x, 725, 240, 1290),
@@ -83,6 +112,7 @@ export function validateSave(raw: unknown): SaveState {
   };
   for (const k of Object.keys(d.skills) as Skill[])
     if (typeof s.skills?.[k] === 'boolean') d.skills[k] = s.skills[k];
+  for (const id of d.completed) grantCompletionUnlocks(d, id);
   if (s.settings) {
     for (const k of ['muted', 'assistance', 'mobileControls', 'reducedMotion'] as const)
       if (typeof s.settings[k] === 'boolean') d.settings[k] = s.settings[k];
@@ -97,8 +127,23 @@ export function validateSave(raw: unknown): SaveState {
   d.playSeconds = finite(s.playSeconds, 0, 0, 10000000);
   if (s.records && typeof s.records === 'object')
     for (const [k, v] of Object.entries(s.records))
-      if (typeof v === 'number' && v > 0 && Number.isFinite(v)) d.records[k] = v;
+      if (k !== '__proto__' && typeof v === 'number' && v > 0 && Number.isFinite(v))
+        d.records[k] = v;
   return d;
+}
+
+function grantCompletionUnlocks(state: SaveState, id: number) {
+  const bossIndex = BOSS_IDS.findIndex((boss) => boss === id);
+  if (bossIndex >= 0 && !state.medallions.includes(bossIndex + 1))
+    state.medallions.push(bossIndex + 1);
+  const unlocks: Partial<Record<number, Skill>> = {
+    5: 'doubleJump',
+    8: 'speed',
+    13: 'nightVision',
+    18: 'wallClimb',
+  };
+  const skill = unlocks[id];
+  if (skill) state.skills[skill] = true;
 }
 
 class Store extends EventTarget {
@@ -127,14 +172,43 @@ class Store extends EventTarget {
     this.dispatchEvent(new Event('saved'));
   }
   complete(id: number) {
+    if (!CHALLENGES.some((challenge) => challenge.id === id) || this.data.completed.includes(id))
+      return;
     this.change((s) => {
-      if (!s.completed.includes(id)) {
-        s.completed.push(id);
-        s.fish += 5;
-      }
+      s.completed.push(id);
+      const note = `trial:${id}`;
+      if (!s.worldClues.includes(note)) s.worldClues.push(note);
+      s.fish += completionFish(id);
       s.health = 3;
-      if (id === 4 && !s.medallions.includes(1)) s.medallions.push(1);
+      grantCompletionUnlocks(s, id);
     });
+  }
+  hasAssistance(id: number) {
+    return this.data.assistance.includes(id);
+  }
+  buyHelp(id: number) {
+    return this.buy(id, 'assistance', HELP_COST);
+  }
+  buyHint(id: number) {
+    return this.buy(id, 'hints', HINT_COST);
+  }
+  private buy(id: number, kind: 'assistance' | 'hints', cost: number) {
+    if (!CHALLENGES.some((challenge) => challenge.id === id)) return false;
+    if (this.data[kind].includes(id)) return true;
+    if (this.data.fish < cost) return false;
+    this.change((state) => {
+      state.fish -= cost;
+      state[kind].push(id);
+    });
+    return true;
+  }
+  collectFish(id: number) {
+    if (!isWorldFish(id) || this.data.collectedFish.includes(id)) return false;
+    this.change((state) => {
+      state.collectedFish.push(id);
+      state.fish += 1;
+    });
+    return true;
   }
   reset() {
     this.data = freshSave();
@@ -144,6 +218,9 @@ class Store extends EventTarget {
   }
 }
 export const store = new Store();
+export function hasAssistance(id: number) {
+  return store.hasAssistance(id);
+}
 export const events = new EventTarget();
 export function emit(name: string, detail?: unknown) {
   events.dispatchEvent(new CustomEvent(name, { detail }));

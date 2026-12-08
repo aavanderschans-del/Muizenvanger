@@ -2,7 +2,7 @@
 
 ## Scope en bestaande werking
 
-Dit project bevat een werkende eerste bouwfase: de vier uitdagingen van Het Dakendorp. De overige gebieden en de finale zijn gepland. Lees `README.md` en `docs/roadmap.md` voor de actuele scope; presenteer geplande functies nooit als speelbaar. Behoud werkende functionaliteit, saves en toetsenbord-/aanraakbesturing. Begin niet opnieuw.
+Dit project bevat zes gebieden, 24 uitdagingen en een medaillonfinale. De lopende gebruikersopdracht breidt de eerste vier dakproeven uit; behoud die bestaande spelroute. Lees `README.md` en `docs/roadmap.md` voor de actuele scope; presenteer geplande functies nooit als speelbaar. Behoud werkende functionaliteit, saves en toetsenbord-/aanraakbesturing. Begin niet opnieuw.
 
 ## Programmeerprincipes
 
@@ -17,9 +17,9 @@ Dit project bevat een werkende eerste bouwfase: de vier uitdagingen van Het Dake
 
 ## Architectuur en configuratie
 
-Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert de wereld en de huidige uitdagingen. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
+Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
 
-Savekey: `sander-kat.avontuur.v1`. Wijzig het schema alleen met compatibele validatie/migratie en regressietests. Gegevens blijven lokaal. De verborgen werkbank is een lokale ontwikkelfunctie en geen beveiligingsgrens. Een toekomstige finale mag de hint alleen via de volledige finalevoorwaarden onthullen. De afzonderlijk voorgeschreven bordinspectie blijft intact.
+Savekey: `sander-kat.avontuur.v1`. Wijzig het schema alleen met compatibele validatie/migratie en regressietests. Gegevens blijven lokaal. De verborgen werkbank is een lokale ontwikkelfunctie en geen beveiligingsgrens. De finale mag de hint alleen via de volledige finalevoorwaarden onthullen. De afzonderlijk voorgeschreven bordinspectie blijft intact.
 
 ## Proportionele ontwikkelcyclus
 
@@ -29,7 +29,7 @@ Gebruik bij grotere opdrachten waar zinvol een onafhankelijke reviewer/tester of
 
 ## Kwaliteitscontroles
 
-- `npm run quality`: opmaakcontrole, ESLint, TypeScript, unit-/regressietests, productiebuild en de volledige browserroute.
+- `npm run quality`: opmaakcontrole, ESLint, TypeScript, unit-/regressietests, productiebuild en browserroutes.
 - `npm run test:gameplay`: volledige eerste spelroute in Chromium, saves/herladen, puzzel, Rinus en mobiele joystick. De test start zelf zo nodig een lokale server en gebruikt een geïsoleerd browserprofiel.
 - `npm run format`: bewuste opmaakwijzigingen.
 

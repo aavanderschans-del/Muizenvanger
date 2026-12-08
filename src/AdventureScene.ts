@@ -9,7 +9,7 @@ import {
   isLooseRope,
   BALANCE,
 } from './balance';
-import { store, events, emit } from './state';
+import { store, events, emit, hasAssistance } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
 
@@ -54,6 +54,9 @@ export class AdventureScene extends Phaser.Scene {
   bossTime = 0;
   bossAim = { x: 0, y: 0 };
   bossFrom = { x: 0, y: 0 };
+  bossAttackCount = 0;
+  bossFollowup = false;
+  bossSecondRun = false;
   checkpoint = { x: 725, y: 580 };
   lastMap = 0;
   lastSave = 0;
@@ -64,19 +67,28 @@ export class AdventureScene extends Phaser.Scene {
   }
   preload() {
     this.load.image('village', '/assets/dakendorp.png');
+    this.load.image('campaignBackdrops', '/assets/regions.png');
     this.load.spritesheet('sprites', '/assets/sprites.png', { frameWidth: 256, frameHeight: 256 });
     this.load.spritesheet('props', '/assets/props.png', { frameWidth: 512, frameHeight: 512 });
     this.load.image('challengeArtSource', '/assets/challenge-art.png');
   }
   create() {
+    emit('roof-trial', null);
     emit('challenge-hud', null);
     emit('prompt', '');
-    document.querySelector('.game-frame')!.classList.remove('is-balancing');
+    document.querySelector('.game-frame')!.classList.remove('is-balancing', 'is-campaign');
     document.querySelector('[data-action="interact"]')!.setAttribute('aria-label', 'Onderzoeken');
     if (!this.textures.exists('challengeArt')) {
       const source = this.textures.get('challengeArtSource').getSourceImage() as HTMLImageElement;
       this.textures.addSpriteSheet('challengeArt', source, {
         frameWidth: source.width / 2,
+        frameHeight: source.height / 2,
+      });
+    }
+    if (!this.textures.exists('regions')) {
+      const source = this.textures.get('campaignBackdrops').getSourceImage() as HTMLImageElement;
+      this.textures.addSpriteSheet('regions', source, {
+        frameWidth: source.width / 3,
         frameHeight: source.height / 2,
       });
     }
@@ -138,8 +150,10 @@ export class AdventureScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.worldBindings.forEach(({ name, fn }) => events.removeEventListener(name, fn));
       this.worldBindings = [];
+      emit('roof-trial', null);
       store.removeEventListener('reset', reset);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.configureCamera, this);
+      document.querySelector('.game-frame')!.classList.remove('is-balancing', 'is-campaign');
     });
     this.input.on('pointerdown', () => audio.unlock());
     this.game.canvas.setAttribute(
@@ -147,6 +161,8 @@ export class AdventureScene extends Phaser.Scene {
       'Het Dakendorp. Beweeg met WASD of pijltjes, E voor onderzoeken, spatie om te springen.',
     );
     this.game.canvas.setAttribute('role', 'img');
+    const challenge = activeChallenge(store.data.completed)?.id;
+    emit('campaign-active', challenge && challenge <= 4 ? challenge : 4);
     emit('ready');
     this.publishMap();
   }
@@ -249,31 +265,28 @@ export class AdventureScene extends Phaser.Scene {
         });
     });
     const fishPos = [
-      [555, 445],
-      [660, 385],
-      [790, 740],
-      [1015, 540],
-      [1190, 585],
-      [850, 470],
-      [420, 740],
-      [1040, 380],
-      [600, 710],
+      [555, 445, 100],
+      [1190, 585, 101],
     ];
-    fishPos.forEach(([x, y], i) => {
-      if (!s.collectedFish.includes(i)) {
+    fishPos.forEach(([x, y, id]) => {
+      if (!s.collectedFish.includes(id)) {
         const art = this.addArt(x, y, 14, 49);
-        this.targets.push({ x, y, type: 'fish', id: String(i), name: 'Vis', sprite: art });
+        this.targets.push({ x, y, type: 'fish', id: String(id), name: 'Vis', sprite: art });
       }
     });
     if (n === 2) this.label(362, 452, 'De waslijn', '#fff2cd');
     if (n === 3) this.label(900, 370, 'Vier schoorstenen. Eén geheim.');
-    if (n === 4) {
-      this.addArt(1100, 530, 6, 102);
+    if (s.completed.includes(3)) {
+      this.addArt(1100, 530, s.completed.includes(4) ? 8 : 6, 102);
       this.label(1100, 560, 'Razende Rinus');
-      this.targets.push({ x: 1100, y: 530, type: 'boss', name: 'Rinus uitdagen' });
+      this.targets.push({
+        x: 1100,
+        y: 530,
+        type: 'boss',
+        name: s.completed.includes(4) ? 'Rinus opnieuw uitdagen' : 'Rinus uitdagen',
+      });
     }
     if (s.completed.includes(4)) {
-      this.addArt(1110, 530, 8, 105);
       this.addArt(1250, 735, 15, 85);
       this.targets.push({ x: 1250, y: 735, type: 'next', name: 'Naar Het Wilde Woud' });
       this.label(1200, 790, 'Het Wilde Woud →');
@@ -351,7 +364,7 @@ export class AdventureScene extends Phaser.Scene {
         controls.actions.add('jump');
       } else emit('toast', 'Nieuwe vaardigheden ontdek je in de volgende gebieden.');
     }
-    if (this.mode === 'boss') this.updateBoss(dt);
+    if (this.mode === 'boss') this.updateBoss(dt, oldX, oldY);
     else {
       this.updateTargets();
       if (controls.take('interact') && this.nearest) this.interact(this.nearest);
@@ -374,10 +387,7 @@ export class AdventureScene extends Phaser.Scene {
     for (const t of this.targets) {
       if (t.type === 'fish' && t.sprite?.active && Math.hypot(this.x - t.x, this.y - t.y) < 44) {
         t.sprite.destroy();
-        store.change((s) => {
-          s.collectedFish.push(Number(t.id));
-          s.fish++;
-        });
+        store.collectFish(Number(t.id));
         audio.play('item');
         this.floatText(t.x, t.y, '+1 vis');
       }
@@ -406,7 +416,6 @@ export class AdventureScene extends Phaser.Scene {
       store.change((s) => {
         if (!s.clues.includes(c.id)) {
           s.clues.push(c.id);
-          s.fish += 2;
         }
       });
       audio.play('item');
@@ -426,7 +435,7 @@ export class AdventureScene extends Phaser.Scene {
         after: () => {
           if (newlyCompleted) {
             audio.play('win');
-            emit('toast', 'Uitdaging voltooid · +5 vissen · Checkpoint opgeslagen');
+            emit('toast', 'Uitdaging voltooid · +1 vis · Checkpoint opgeslagen');
           }
         },
       });
@@ -456,7 +465,7 @@ export class AdventureScene extends Phaser.Scene {
     if (target.type === 'boss')
       emit('dialog', {
         title: '“Vang me dan, sportkat!”',
-        text: 'Rinus sprint recht op je af. De rode baan toont zijn route: stap opzij of spring eroverheen. Na zijn sprint is hij even duizelig. Ga dichtbij staan en druk op F om hem te grijpen. Na drie goede vangmomenten is hij gevangen.',
+        text: 'Rinus schiet langs je heen. De rode baan kondigt zijn sprint aan: stap opzij of spring op het juiste moment. Soms volgt een tweede aangekondigde sprint. Achtervolg hem en druk vlakbij op F zodra hij duizelig is: het vangmoment is kort. Drie vangmomenten zijn genoeg.',
         frame: 6,
         button: 'De jacht begint',
         after: () => this.startBoss(),
@@ -464,9 +473,10 @@ export class AdventureScene extends Phaser.Scene {
     if (target.type === 'next')
       emit('dialog', {
         title: 'Een medaillon rijker.',
-        text: 'Rinus is ingerekend en de route naar Het Wilde Woud is gevonden. Hier eindigt de eerste speelbare versie. Je medaillon, sporen en records zijn opgeslagen. Het vervolg wordt in de volgende bouwfase toegevoegd.',
+        text: 'Rinus is ingerekend. Achter de daken begint Het Wilde Woud. Neem je medaillon en je dagboek mee: de volgende muis wacht tussen de bomen.',
         frame: 15,
-        button: 'Nog even de daken op',
+        button: 'Naar Het Wilde Woud',
+        after: () => emit('travel', { id: 5 }),
       });
   }
   floatText(x: number, y: number, text: string) {
@@ -544,6 +554,7 @@ export class AdventureScene extends Phaser.Scene {
   }
   startBalance() {
     this.mode = 'balance';
+    emit('roof-trial', 2);
     this.balance = createBalanceState();
     this.checkpoint = { x: this.x, y: this.y };
     this.x = 350;
@@ -570,7 +581,7 @@ export class AdventureScene extends Phaser.Scene {
     controls.take('attack');
     controls.take('special');
     const v = controls.vector,
-      assisted = store.data.settings.assistance;
+      assisted = hasAssistance(2);
     const event = advanceBalance(
       this.balance,
       { forward: -v.y, steer: v.x, sprint: controls.sprint },
@@ -660,6 +671,7 @@ export class AdventureScene extends Phaser.Scene {
   }
   endBalance() {
     this.mode = 'explore';
+    emit('roof-trial', null);
     this.x = this.checkpoint.x;
     this.y = this.checkpoint.y;
     this.hero.setAngle(0).setPosition(this.x, this.y);
@@ -675,6 +687,7 @@ export class AdventureScene extends Phaser.Scene {
   }
   startBoss() {
     this.mode = 'boss';
+    emit('roof-trial', 4);
     this.checkpoint = { x: this.x, y: this.y };
     this.x = 650;
     this.y = 650;
@@ -687,21 +700,52 @@ export class AdventureScene extends Phaser.Scene {
       .setDepth(2050);
     this.bossHits = 0;
     this.bossTime = 0;
+    this.bossAttackCount = 0;
+    this.bossFollowup = false;
+    this.bossSecondRun = false;
+    this.lastHit = -10000;
+    this.lastAttack = -10000;
+    this.tweens.killTweensOf(this.hero);
+    this.hero.setAlpha(1);
     this.bossPhase = 'recover';
-    this.bossTimer = 1.6;
+    this.bossTimer = 1;
     this.fx.clear();
     emit('prompt', '');
     this.lastPrompt = '';
     store.change((s) => (s.health = 3));
   }
-  updateBoss(dt: number) {
+  announceBossDash(secondRun = false) {
+    const b = this.boss!;
+    const easier = hasAssistance(4);
+    if (!secondRun) {
+      this.bossAttackCount++;
+      this.bossFollowup = !easier && this.bossAttackCount % 3 === 0;
+    }
+    this.bossSecondRun = secondRun;
+    const dx = this.x - b.x,
+      dy = this.y - b.y,
+      distance = Math.hypot(dx, dy),
+      ux = distance > 1 ? dx / distance : this.x < 768 ? 1 : -1,
+      uy = distance > 1 ? dy / distance : 0,
+      overshoot = easier ? 110 : 145;
+    // Lock and display the complete route before every dash, including a follow-up.
+    this.bossAim = {
+      x: Phaser.Math.Clamp(this.x + ux * overshoot, 260, 1280),
+      y: Phaser.Math.Clamp(this.y + uy * overshoot, 330, 790),
+    };
+    this.bossPhase = 'warning';
+    this.bossTimer = easier ? 1.15 : secondRun ? 0.78 : 0.68;
+    b.setFrame(6).setAngle(0);
+    emit('prompt', '');
+  }
+  updateBoss(dt: number, previousHeroX = this.x, previousHeroY = this.y) {
     this.bossTime += dt;
     this.bossTimer -= dt;
     const b = this.boss!;
+    const easier = hasAssistance(4);
     this.fx.clear();
-    const easier = store.data.settings.assistance;
     if (this.bossPhase === 'warning') {
-      this.fx.lineStyle(64, 0xd54732, 0.24);
+      this.fx.lineStyle(64, this.bossSecondRun ? 0xc36a27 : 0xd54732, 0.3);
       this.fx.beginPath();
       this.fx.moveTo(b.x, b.y);
       this.fx.lineTo(this.bossAim.x, this.bossAim.y);
@@ -711,53 +755,59 @@ export class AdventureScene extends Phaser.Scene {
       if (this.bossTimer <= 0) {
         this.bossFrom = { x: b.x, y: b.y };
         this.bossPhase = 'dash';
-        this.bossTimer = easier ? 0.7 : 0.46;
+        this.bossTimer = easier ? 0.43 : 0.26;
         b.setFrame(7);
       }
     } else if (this.bossPhase === 'dash') {
-      const d = easier ? 0.7 : 0.46,
-        p = Phaser.Math.Clamp(1 - this.bossTimer / d, 0, 1);
+      const previousBossX = b.x,
+        previousBossY = b.y,
+        duration = easier ? 0.43 : 0.26,
+        progress = Phaser.Math.Clamp(1 - this.bossTimer / duration, 0, 1);
       b.setPosition(
-        Phaser.Math.Linear(this.bossFrom.x, this.bossAim.x, p),
-        Phaser.Math.Linear(this.bossFrom.y, this.bossAim.y, p),
+        Phaser.Math.Linear(this.bossFrom.x, this.bossAim.x, progress),
+        Phaser.Math.Linear(this.bossFrom.y, this.bossAim.y, progress),
       );
-      if (
-        Math.hypot(this.x - b.x, this.y - b.y) < 60 &&
-        this.clock - this.jumpStart > CONFIG.movement.jumpDuration
-      )
-        this.hurt();
+      // Sweep relative motion, so fast dashes cannot pass through a stationary or moving hero.
+      const rx = previousBossX - previousHeroX,
+        ry = previousBossY - previousHeroY,
+        dx = b.x - this.x - rx,
+        dy = b.y - this.y - ry,
+        lengthSquared = dx * dx + dy * dy,
+        contact = lengthSquared ? Phaser.Math.Clamp(-(rx * dx + ry * dy) / lengthSquared, 0, 1) : 0,
+        hitClock = this.clock - dt * 1000 + contact * dt * 1000,
+        jump = (hitClock - this.jumpStart) / CONFIG.movement.jumpDuration,
+        elevation = jump >= 0 && jump < 1 ? Math.sin(jump * Math.PI) * 62 : 0;
+      if (Math.hypot(rx + dx * contact, ry + dy * contact) < 52 && elevation < 25) this.hurt();
       if (this.mode !== 'boss') return;
       if (this.bossTimer <= 0) {
-        this.bossPhase = 'stunned';
-        this.bossTimer = easier ? 2.8 : 1.85;
-        b.setFrame(6);
-        audio.tone(80, 0.12);
+        if (this.bossFollowup) {
+          this.bossFollowup = false;
+          this.announceBossDash(true);
+        } else {
+          this.bossPhase = 'stunned';
+          this.bossTimer = easier ? 1.35 : 0.78;
+          b.setFrame(6);
+          audio.tone(80, 0.12);
+        }
       }
     } else if (this.bossPhase === 'stunned') {
       this.lasso.setVisible(true).setPosition(b.x, b.y - 10);
-      b.setAngle(Math.sin(this.bossTime * 18) * 8);
+      b.setAngle(store.data.settings.reducedMotion ? 0 : Math.sin(this.bossTime * 18) * 8);
       this.fx.lineStyle(3, 0xf5df85, 0.8);
-      this.fx.strokeCircle(b.x, b.y - 30, 65);
-      const near = Math.hypot(this.x - b.x, this.y - b.y) < 125;
+      this.fx.strokeCircle(b.x, b.y - 30, easier ? 96 : 82);
+      const near = Math.hypot(this.x - b.x, this.y - b.y) < (easier ? 96 : 82);
       emit('prompt', near ? 'F · Vang Rinus!' : '');
       if (this.bossTimer <= 0) {
         this.bossPhase = 'recover';
-        this.bossTimer = 0.8;
+        this.bossTimer = easier ? 0.8 : 0.5;
         b.setAngle(0);
         emit('prompt', '');
       }
-    } else if (this.bossTimer <= 0) {
-      this.bossPhase = 'warning';
-      this.bossTimer = easier ? 1.55 : 1.1;
-      // An announced, locked aim is fair: the player has time to evade it.
-      this.bossAim = { x: this.x, y: this.y };
-      b.setFrame(6);
-      b.setAngle(0);
-    }
+    } else if (this.bossTimer <= 0) this.announceBossDash();
     if (this.bossPhase !== 'stunned') this.lasso.setVisible(false);
     emit(
       'challenge-hud',
-      `<strong>Razende Rinus</strong><div class="boss-pips">${[0, 1, 2].map((i) => `<span class="${i < this.bossHits ? 'caught' : ''}"></span>`).join('')}</div><div class="challenge-details"><span>${this.bossPhase === 'warning' ? 'Kijk uit · hij maakt zich klaar!' : this.bossPhase === 'dash' ? 'Spring of stap opzij!' : this.bossPhase === 'stunned' ? 'Nu! Ga dichtbij en druk op F.' : 'Blijf in beweging.'}</span></div>`,
+      `<strong>Razende Rinus</strong><div class="boss-pips">${[0, 1, 2].map((i) => `<span class="${i < this.bossHits ? 'caught' : ''}"></span>`).join('')}</div><div class="challenge-details"><span>${this.bossPhase === 'warning' ? (this.bossSecondRun ? 'Nog een sprint! Let op de nieuwe baan.' : 'Rode baan: stap opzij of bereid je sprong voor!') : this.bossPhase === 'dash' ? 'Uit de baan! Achtervolg hem daarna.' : this.bossPhase === 'stunned' ? 'Nu! Dichtbij komen en F.' : 'Blijf in beweging.'}</span></div>`,
     );
     controls.take('interact');
   }
@@ -768,7 +818,8 @@ export class AdventureScene extends Phaser.Scene {
     if (
       this.mode === 'boss' &&
       this.bossPhase === 'stunned' &&
-      Math.hypot(this.x - this.boss!.x, this.y - this.boss!.y) < 125
+      this.bossTimer > 0 &&
+      Math.hypot(this.x - this.boss!.x, this.y - this.boss!.y) < (hasAssistance(4) ? 96 : 82)
     ) {
       this.bossHits++;
       this.floatText(this.boss!.x, this.boss!.y, `${this.bossHits} / 3`);
@@ -778,7 +829,7 @@ export class AdventureScene extends Phaser.Scene {
         return;
       }
       this.bossPhase = 'recover';
-      this.bossTimer = 1.1;
+      this.bossTimer = 0.8;
       this.boss!.setAngle(0).setPosition(
         this.bossHits % 2 ? 1150 : 400,
         this.bossHits % 2 ? 390 : 420,
@@ -806,6 +857,7 @@ export class AdventureScene extends Phaser.Scene {
   }
   endBoss() {
     this.mode = 'explore';
+    emit('roof-trial', null);
     this.boss?.destroy();
     this.boss = undefined;
     this.lasso.setVisible(false);
@@ -824,9 +876,10 @@ export class AdventureScene extends Phaser.Scene {
     audio.play('win');
     emit('dialog', {
       title: 'Rinus gevangen!',
-      text: '“Goed dan. Jij wint deze ronde.” Rinus overhandigt het eerste medaillon. Achter de daken ligt Het Wilde Woud. Voor nu zit je eerste avontuur erop; je voortgang blijft bewaard voor het vervolg.',
+      text: '“Goed dan. Jij wint deze ronde.” Rinus overhandigt het eerste medaillon. De volgende muis vlucht Het Wilde Woud in. Tijd om de daken achter je te laten.',
       frame: 15,
-      button: 'Mijn eerste medaillon!',
+      button: 'Naar Het Wilde Woud',
+      after: () => emit('travel', { id: 5 }),
     });
   }
 }

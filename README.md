@@ -1,6 +1,6 @@
 # Sander Kat: De Grote Muizenjacht
 
-Een Nederlandstalige, handgeschilderde browsergame met Phaser 3, TypeScript en Vite. Deze eerste speelbare bouwfase bevat **de vier uitdagingen van Het Dakendorp**. De overige twintig uitdagingen hebben metadata en voortgangsafhankelijkheden, maar zijn nog niet speelbaar. Dit is dus nog niet de volledige game van circa 90 minuten.
+Een Nederlandstalige, handgeschilderde browsergame met Phaser 3, TypeScript en Vite. Alle **24 uitdagingen in zes gebieden** zijn aangesloten, met zijwaarts platformen, achtervolgingen, sluipen, puzzels, muizengevechten en een medaillonfinale. De moeilijkheid loopt op; de speelduur van circa 90 minuten uit de oorspronkelijke briefing is geen gemeten of gegarandeerde speelduur.
 
 ## Starten
 
@@ -19,7 +19,7 @@ npm run build    # TypeScript-controle en productiebundel in dist/
 npm run preview  # serveer de productiebundel op poort 3000
 ```
 
-Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de volledige browserroute. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. De test hergebruikt de juiste ontwikkelserver of start en stopt een eigen lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
+Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests hergebruiken de juiste ontwikkelserver of start en stopt een eigen lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
 
 De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill](docs/professional-development.md) leggen de werkwijze vast. De skill is projectlokaal geplaatst; een globale gebruikersinstallatie was niet mogelijk in de alleen-lezen gebruikersmap van deze Cloudomgeving.
 
@@ -31,32 +31,44 @@ Iedere build maakt ook **`dist/Sander-Kat.html`**. Dat ene bestand bevat de engi
 
 Met `npm run test:standalone` controleer je het zelfstandige bestand via een interne HTTP-testserver: starten, bewegen, een spoor vinden, opslaan/herladen en het dagboek, zonder aanvullende bestanden of diensten. Met `SANDER_STANDALONE_FILE=1` kun je dezelfde test direct via `file://` uitvoeren waar de browser dat toestaat. De beheerde Cloud-browser blokkeert die lokale bestandsroute; rechtstreekse bestandsopening is hier daarom niet bevestigd. Bewaar het HTML-bestand op dezelfde plek om dezelfde lokale save te blijven gebruiken; browsergedrag bij lokale bestanden kan verschillen.
 
-## Wat is speelbaar?
+## De zes gebieden
 
-1. **Het spoor van de dieven:** verken het plein, verzamel vier gekleurde voorwerpen en open het opsporingsdagboek.
-2. **De wiebelende waslijnen:** loop zelf vooruit met W/↑ en stuur tegelijk bij met A/D of ←/→. Lopen en sprinten laten de lijn sterker wiebelen. Rem af voor slappe stukken en aangekondigde windstoten. Iedere helft heeft 20 seconden (28 met hulp); het rustpunt bewaart de eerste helft. De totale pogingstijd, inclusief herkansingen, wordt als record voor deze versie bewaard.
-3. **Het geheim van de schoorstenen:** combineer de briefjes bij het groene blad, de blauwe knoop, de gele veer en de rode sjaal. De vier voorwaarden laten precies één volgorde toe. Verkeerde combinaties zijn onbeperkt opnieuw te proberen.
-4. **Een kat landt altijd op zijn pootjes:** ontwijk de aangekondigde sprint van Razende Rinus, spring over hem heen en gebruik drie korte vangmomenten. Verdien je eerste medaillon.
+| Gebied             | Uitdagingen | Spelvormen                                                                                      |
+| ------------------ | ----------- | ----------------------------------------------------------------------------------------------- |
+| Dakendorp          | 1–4         | Vier kleurclues, actieve waslijn, logische kleurvolgorde, snellere Rinus                        |
+| Wilde Woud         | 5–8         | Bosparcours, sluiphond, doolhof met poorten en patrouille, Victorachtervolging                  |
+| Vissershaven       | 9–13        | Bewegende boten, vier visdieven, smokkelkrattenpuzzel, duik tussen balken, drie aanvalsgolven   |
+| Muizenlabyrint     | 14–18       | Nachtzicht, alfabetcode, muizen in vallen lokken, uitsprakenraadsel, verticale ontsnapping      |
+| Onneembare Vesting | 19–22       | Negen hindernissecties, moeilijk gecombineerd parcours, vijf schakelaars, Knaagtands drie fases |
+| Klokkentoren       | 23–24       | Verticale torenklim, laatste platformachtervolging en vangst, medaillonpuzzel                   |
 
-De openingsvertelling, vissen, minimap, mist op de kaart, grotere wereldkaart, inventaris, dagboek, hints, instellingen, checkpointopslag en het ontwikkelmenu zijn aangesloten. Na Rinus is duidelijk aangegeven dat de volgende bouwfase nog volgt. De eindhint wordt hier niet als eindbeloning getoond.
+De waslijn vraagt lopen, bijsturen en remmen, met slappe stukken en aangekondigde windstoten. Iedere helft heeft 18 seconden (28 met hulp); het rustpunt bewaart de eerste helft. Rinus heeft een snelle sprint met overshoot, een kort vangvenster en soms een aangekondigde tweede sprint. Drie lichaamstreffers kosten de poging.
+
+De platformparcoursen hebben gaten, bewegende platforms, slingerende obstakels, coyote time, checkpoints en herkansingen. Dubbele sprong volgt na proef 5, Snelle poten na 8, Nachtzicht na 13 en Muurklimmen na 18. De kaart laat vrijgespeelde proeven opnieuw bezoeken. Proef 19 bestaat uit negen opeenvolgende hindernissecties met elk een checkpoint.
+
+## Visjes, hulp en eindscore
+
+Een nieuw avontuur kan maximaal **42 visjes** verdienen: één per nieuwe proef, één extra per hoofdbaasmijlpaal en twee optionele wereldvissen per gebied. Herhalen levert geen nieuwe beloning op. Een hint kost **2 visjes** en is daarna gratis terug te lezen. Hulp voor één proef kost **3 visjes**, blijft voor die proef bewaard en maakt bijvoorbeeld de lijn rustiger, landingen ruimer, vijanden trager of vangmomenten langer. De precieze hulp staat vóór aankoop in de inventaris. Er is geen gratis algemene hulpstand meer.
+
+Elke overgebleven vis is **100 eindpunten** waard. Zonder uitgaven en met alle vissen is dat 4200 punten. Oude visvoorraden blijven behouden bij deze update; daardoor kunnen bestaande saves hoger scoren. Het openingsverhaal, de inventaris en de finale leggen dit uit. De cadeauhint wordt als eindbeloning pas na proef 24, zes verschillende medaillons en een goed opgeloste eindpuzzel getoond.
 
 ## Besturing
 
-| Toets           | Actie                                                                 |
-| --------------- | --------------------------------------------------------------------- |
-| WASD / pijltjes | Bewegen                                                               |
-| Spatie          | Springen                                                              |
-| Shift           | Sprinten                                                              |
-| Ctrl / C        | Sluipen                                                               |
-| E               | Onderzoeken, praten, waslijn verlaten                                 |
-| F               | Vangen / pootactie                                                    |
-| Q               | Speciale vaardigheid (dubbele sprong indien via ontwikkelmenu actief) |
-| I               | Inventaris                                                            |
-| J               | Dagboek                                                               |
-| M               | Kaart                                                                 |
-| Esc             | Pauze / menu sluiten                                                  |
+| Toets           | Actie                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| WASD / pijltjes | Bewegen                                                             |
+| Spatie          | Springen                                                            |
+| Shift           | Sprinten                                                            |
+| Ctrl / C        | Sluipen                                                             |
+| E               | Onderzoeken, praten, waslijn verlaten                               |
+| F               | Vangen / pootactie                                                  |
+| Q               | Nachtzicht; bij een platformrand een reddingssprong met Muurklimmen |
+| I               | Inventaris                                                          |
+| J               | Dagboek                                                             |
+| M               | Kaart                                                               |
+| Esc             | Pauze / menu sluiten                                                |
 
-Op kleine schermen staan een virtuele joystick en actieknoppen in beeld. Met het pijltje rechts sprint je zolang je de knop vasthoudt. De joystick stuurt ook de evenwichtsmeter. Via **Dagboek → Open je inventaris** kun je ook zonder toetsenbord bij je tas en de hints. In de instellingen kun je aanraakbesturing ook op desktop tonen. De hulpstand vergroot de balanstolerantie en de reactietijd bij Rinus. Wisselen van tabblad pauzeert de game automatisch.
+Op kleine schermen staan een virtuele joystick en actieknoppen in beeld. Met het pijltje rechts sprint je zolang je de knop vasthoudt. De joystick stuurt ook de evenwichtsmeter. Via **Dagboek → Open je inventaris** kun je ook zonder toetsenbord bij je tas en de hints. In de instellingen kun je aanraakbesturing ook op desktop tonen. In de inventaris koop je hulp voor de huidige proef. Wisselen van tabblad pauzeert de game automatisch.
 
 ## Opslaan
 
@@ -72,19 +84,19 @@ Bestaande saves blijven behouden. De oude pootafdruk wordt gemigreerd naar het g
 
 Open met **Ctrl + Shift + D** (ook met een Nederlands toetsenbord). Dit is een lokale werkbank voor de maker, geen beveiligde beheerdersomgeving. De maker kan:
 
-- elk van de vier geïmplementeerde uitdagingen bij het juiste checkpoint starten;
+- elk van de 24 uitdagingen bij het juiste checkpoint starten;
 - vissen en levens instellen;
 - vaardigheidsflags wisselen;
 - de uiteindelijke cadeauhint aanpassen;
-- via Instellingen mobiele knoppen en hulpstand testen of het avontuur opnieuw beginnen.
+- via Instellingen mobiele knoppen testen of het avontuur opnieuw beginnen.
 
-Het starten van een uitdaging vervangt de lokale voortgang door de noodzakelijke voorgaande checkpoints. Nachtzicht en muurklimmen zijn nu alleen opgeslagen flags; de gebieden die deze vaardigheden nodig hebben volgen later. Geplande uitdagingen zijn bewust uitgeschakeld in de keuzelijst.
+Het starten van een uitdaging vervangt de lokale voortgang door de noodzakelijke voorgaande checkpoints en vaardigheden. Dit is alleen bedoeld voor ontwikkeling. De gewone wereldkaart bewaart alle voortgang.
 
 ## Cadeauhint wijzigen
 
 De standaardwaarde staat in `CONFIG.giftHint` in [`src/data.ts`](src/data.ts). De huidige exacte waarde is vastgelegd volgens de briefing. Voor een bestaande save wijzig je de tekst in het ontwikkelmenu en kies je **Instellingen bewaren**. De opgeslagen waarde heeft voorrang boven de standaardconfiguratie.
 
-De functie `canRevealGift` vereist uitdaging 24, zes verschillende medaillons en een opgeloste eindpuzzel. De eindpuzzel en onthulling zijn **nog niet geïmplementeerd**. De optionele inspectie van het bord in Sander's thuishoek heeft de apart voorgeschreven inspectieregel; dit is geen finale-onthulling.
+De functie `canRevealGift` vereist uitdaging 24, zes verschillende medaillons en een opgeloste eindpuzzel. De eindpuzzel en onthulling zijn aangesloten op deze voorwaarden. De optionele inspectie van het bord in Sander's thuishoek heeft de apart voorgeschreven inspectieregel; dit is geen finale-onthulling.
 
 ## Projectstructuur
 
@@ -92,6 +104,10 @@ De functie `canRevealGift` vereist uitdaging 24, zes verschillende medaillons en
 src/
   main.ts             # opstarten, Phaser-configuratie
   AdventureScene.ts   # wereld, collisions, springen, interacties, waslijn en Rinus
+  CampaignScene.ts    # actieproeven in gebied 2–6
+  platform.ts         # vaste tijdstappen, sprongfysica en parcoursen
+  puzzles.ts          # logische borden, poortdoolhof en medaillonpuzzel
+  economy.ts          # visprijzen, beloningen en eindscore
   controls.ts         # toetsenbord, actie-invoer, joystickstatus, pauze
   data.ts             # configuratie, zes hoofdstukken, 24 uitdagingen, afhankelijkheden
   state.ts            # save-schema, validatie, voortgang, lokale opslag
@@ -107,18 +123,13 @@ docs/roadmap.md
 
 De zichtbare wereld en personages gebruiken gegenereerde illustraties; tekst, interface, collisiongeometrie, kaarten en spelstatus blijven code. De referentiefoto zelf is niet opgenomen in de game. Fraunces en DM Sans worden lokaal als compacte WOFF2-bestanden meegeleverd, inclusief hun OFL-licenties. De game doet geen externe fontaanvragen; lokale serif-/systeemfallbacks blijven beschikbaar.
 
-## Bekende beperkingen / volgende bouwfasen
+## Praktische grenzen
 
-- Hoofdstuk 2–6 en uitdagingen 5–24 zijn nog niet speelbaar; zie de [roadmap](docs/roadmap.md).
-- Dit eerste hoofdstuk is een compacte demonstratie, geen gebalanceerde speelduur van 90 minuten. De vier kleurclues zijn een logische introductiepuzzel; de waslijn vraagt actief lopen en balanceren.
-- De huidige waslijn combineert zelf lopen, tegensturen, remmen, slappe stukken en aangekondigde windstoten. Een uitgebreidere dakroute, bewegende obstakels en perfecte-landingsreeksen volgen in een volgende art-/movementpass.
-- Rinus heeft één duidelijk aangekondigd sprintpatroon met drie vangmomenten. Uitgebreidere acrobatische bossfases volgen later.
-- Dubbele sprong en de snelheidsflag hebben al effect via de werkbank. Nachtzicht en muurklimmen moeten nog aan hun eigen gebieden gekoppeld worden.
-- De openingsscène is een geïllustreerde tekstvertelling, nog geen geanimeerde cutscene.
-- Muziek is een lichte gesynthetiseerde melodie; afzonderlijke arrangementen per toekomstig gebied ontbreken nog. Geluid staat aanvankelijk uit en wordt pas na een gebruikersactie gestart.
-- De spriteanimatie gebruikt richtings- en actieposes, nog geen volledige loopcycli.
-- Grootste bundel is de Phaser-engine (ongeveer 360 kB gecomprimeerd inclusief spelcode). De illustraties worden lokaal meegeleverd.
-- Mobiele layout en virtuele invoer worden in Chromium gecontroleerd; echte iOS-/Android-apparaten moeten in de mobiele optimalisatiefase worden getest.
+- Er is nog geen gemeten speelduur of moeilijkheidsmeting met verschillende menselijke spelers. Automatische controllers ondersteunen haalbaarheid; zij voorspellen geen aantal pogingen voor iedere speler.
+- Muziek is een lichte gesynthetiseerde melodie; aparte composities per gebied ontbreken.
+- De spriteanimatie gebruikt richtings- en actieposes.
+- Mobiele controles worden in Chromium-emulatie getest. Er zijn geen fysieke iOS-/Android-apparaattests uitgevoerd.
+- Er is geen openbare publicatie gedaan. De zelfstandige HTML heeft geen account of portaal nodig.
 
 ## Ontwerp
 

@@ -63,6 +63,24 @@ try {
     fullPage: true,
     animations: 'disabled',
   });
+  // Start the first new region from a saved checkpoint inside the same single file.
+  await page.evaluate(() => {
+    const key = 'sander-kat.avontuur.v1';
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.completed = [1, 2, 3, 4];
+    saved.medallions = [1];
+    saved.chapter = 1;
+    saved.introSeen = true;
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
+  assert.match(await page.locator('#challenge-hud').textContent(), /Het grote bosparcours/);
+  await page.keyboard.down('d');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(250);
+  await page.keyboard.up('d');
+  await page.screenshot({ path: `${output}/sander-kat-standalone-campaign.png`, fullPage: true });
   assert.deepEqual(errors, [], errors.join('\n'));
   assert.deepEqual(
     externalRequests.filter((request) => request !== url),
@@ -70,7 +88,7 @@ try {
     'De zelfstandige game mag geen externe assets of diensten opvragen.',
   );
   console.log(
-    `Zelfstandig HTML-bestand getest via ${server ? 'interne HTTP-testserver (file:// niet getest)' : 'file://'}: starten, bewegen, spoor vinden, save/herladen en dagboek werken. Geen externe assets of diensten. Bestand: ${fileURLToPath(file)}`,
+    `Zelfstandig HTML-bestand getest via ${server ? 'interne HTTP-testserver (file:// niet getest)' : 'file://'}: starten, bewegen, spoor vinden, save/herladen, dagboek en de nieuwe bosregio werken. Geen externe assets of diensten. Bestand: ${fileURLToPath(file)}`,
   );
 } finally {
   await browser.close();

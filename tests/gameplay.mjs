@@ -36,6 +36,11 @@ async function scene() {
       bossPhase: s.bossPhase,
       bossTimer: s.bossTimer,
       bossHits: s.bossHits,
+      boss: s.boss?.active ? { x: s.boss.x, y: s.boss.y } : null,
+      bossAim: { ...s.bossAim },
+      bossFrom: { ...s.bossFrom },
+      bossAttackCount: s.bossAttackCount,
+      bossSecondRun: s.bossSecondRun,
     };
   });
 }
@@ -59,11 +64,86 @@ async function move(x, y) {
     if (Math.abs(dy) > 16)
       await hold(dy > 0 ? 's' : 'w', Math.min(1700, (Math.abs(dy) / 195) * 1000));
   }
-  console.log('MOVE', await scene());
+  assert.fail(`Sander bereikte ${x}, ${y} niet: ${JSON.stringify(await scene())}`);
 }
 async function interact() {
   await page.keyboard.press('e');
   await page.waitForTimeout(150);
+}
+
+async function catchRinus() {
+  const held = new Set();
+  let warning = '',
+    target,
+    followupSeen = false;
+  async function steer(position, goal) {
+    const dx = goal ? goal.x - position.x : 0,
+      dy = goal ? goal.y - position.y : 0;
+    const wanted = new Set([
+      ...(Math.abs(dx) > 9 ? [dx > 0 ? 'd' : 'a'] : []),
+      ...(Math.abs(dy) > 9 ? [dy > 0 ? 's' : 'w'] : []),
+      ...(goal ? ['Shift'] : []),
+    ]);
+    for (const key of held)
+      if (!wanted.has(key)) {
+        await page.keyboard.up(key);
+        held.delete(key);
+      }
+    for (const key of wanted)
+      if (!held.has(key)) {
+        await page.keyboard.down(key);
+        held.add(key);
+      }
+  }
+  const deadline = Date.now() + 45000;
+  try {
+    while (Date.now() < deadline) {
+      const current = await scene();
+      if (current.mode !== 'boss') break;
+      if (current.bossPhase === 'warning') {
+        followupSeen ||= current.bossSecondRun;
+        const key = `${current.bossAttackCount}:${current.bossSecondRun}:${current.bossAim.x}:${current.bossAim.y}`;
+        if (key !== warning) {
+          warning = key;
+          // Een echte sprong laat Sander onderweg ook over de zichtbare dakprops stappen.
+          await page.keyboard.press('Space');
+          const dx = current.bossAim.x - current.boss.x,
+            dy = current.bossAim.y - current.boss.y;
+          const length = Math.hypot(dx, dy) || 1;
+          const candidates = [-1, 1].map((side) => ({
+            x: Math.max(240, Math.min(1300, current.bossAim.x - (dy / length) * 72 * side)),
+            y: Math.max(320, Math.min(800, current.bossAim.y + (dx / length) * 72 * side)),
+          }));
+          target = candidates.sort(
+            (a, b) =>
+              Math.hypot(current.x - a.x, current.y - a.y) -
+              Math.hypot(current.x - b.x, current.y - b.y),
+          )[0];
+        }
+      }
+      const goal =
+        current.bossPhase === 'stunned'
+          ? current.boss
+          : current.bossPhase === 'recover'
+            ? null
+            : target;
+      await steer(current, goal);
+      if (
+        current.bossPhase === 'stunned' &&
+        Math.hypot(current.x - current.boss.x, current.y - current.boss.y) < 78
+      )
+        await page.keyboard.press('f');
+      await page.waitForTimeout(35);
+    }
+  } finally {
+    for (const key of held) await page.keyboard.up(key);
+  }
+  assert.equal(
+    (await scene()).mode,
+    'explore',
+    'Rinus moet met ontwijken en achtervolgen te vangen zijn',
+  );
+  assert.ok(followupSeen, 'De aangekondigde tweede sprint moet ook worden ontweken');
 }
 try {
   await page.goto(process.env.SANDER_URL || 'http://localhost:3000');
@@ -88,6 +168,11 @@ try {
     console.log('CLUE', title, await scene());
   }
   assert.deepEqual((await readSave()).completed, [1]);
+  assert.equal(
+    (await readSave()).fish,
+    1 + (await readSave()).collectedFish.length,
+    'Aanwijzingen geven geen extra vissen',
+  );
   await page.reload();
   await page.waitForTimeout(500);
   assert.deepEqual((await readSave()).clues, ['leaf', 'button', 'feather', 'cloth']);
@@ -114,7 +199,7 @@ try {
     const { balance: b } = await scene();
     const weather = balanceWeather(b.phase),
       walking = Math.abs(b.speed) / BALANCE.walkSpeed,
-      loose = isLooseRope(b.progress) ? 1.55 : 1;
+      loose = isLooseRope(b.progress) ? 1.7 : 1;
     const steps =
       (Math.sin((b.progress * 850) / 16) * 0.5 + Math.sin((b.progress * 850) / 9 + 0.8) * 0.16) *
       walking;
@@ -160,25 +245,32 @@ try {
   await move(1100, 530);
   await interact();
   await page.getByRole('button', { name: 'De jacht begint', exact: true }).click();
-  const bossStart = Date.now();
-  let jumped = false;
-  while ((await scene()).mode === 'boss' && Date.now() - bossStart < 30000) {
-    const s = await scene();
-    if (s.bossPhase === 'dash' && !jumped) {
-      await page.keyboard.press('Space');
-      jumped = true;
-    }
-    if (s.bossPhase === 'stunned') {
-      await page.keyboard.press('f');
-    }
-    if (s.bossPhase === 'recover') jumped = false;
-    await page.waitForTimeout(60);
-  }
+  await page
+    .getByRole('button', { name: 'Nog een poging', exact: true })
+    .waitFor({ timeout: 20000 });
+  assert.equal(
+    (await readSave()).completed.includes(4),
+    false,
+    'Stilstaan in Rinus zijn baan moet de poging verliezen',
+  );
+  assert.equal((await readSave()).medallions.includes(1), false);
+  assert.equal((await readSave()).health, 3, 'Een verloren poging herstelt de levens');
+  console.log('BOSS BODY COLLISION LOSS PASS');
+  await page.getByRole('button', { name: 'Nog een poging', exact: true }).click();
+  await catchRinus();
   console.log('BOSS PASS: drie vangmomenten, eerste medaillon.');
   await page.getByRole('heading', { name: 'Rinus gevangen!', exact: true }).waitFor();
   assert.deepEqual((await readSave()).medallions, [1]);
+  assert.deepEqual((await readSave()).completed, [1, 2, 3, 4]);
+  assert.equal(
+    (await readSave()).fish,
+    5 + (await readSave()).collectedFish.length,
+    'Drie gewone proeven en Rinus geven samen vijf vissen',
+  );
   await page.screenshot({ path: `${output}/sander-kat-medaillon.png`, fullPage: true });
-  await page.getByRole('button', { name: 'Mijn eerste medaillon!', exact: true }).click();
+  await page.getByRole('button', { name: 'Naar Het Wilde Woud', exact: true }).click();
+  await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
+  assert.equal((await readSave()).chapter, 1, 'De overwinning opent Het Wilde Woud');
   await page.keyboard.press('m');
   await page.getByRole('heading', { name: 'Een wereld om te ontdekken', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();

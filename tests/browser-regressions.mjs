@@ -123,12 +123,17 @@ export async function verifyRegressions(page) {
     assert.equal(await regressionPage.evaluate(() => document.fullscreenElement?.tagName), 'HTML');
     await regressionPage.keyboard.press('Escape');
     // Een echte klik moet door de fullscreenlaag heen de modal bereiken.
-    await regressionPage.locator('#assistance').check({ timeout: 5000 });
+    await regressionPage.locator('#motion-toggle').check({ timeout: 5000 });
+    assert.equal(
+      await regressionPage.locator('#assistance').count(),
+      0,
+      'Hulp is geen gratis instelling',
+    );
     await regressionPage.getByRole('button', { name: 'Verder op pad', exact: false }).click();
     assert.equal(await regressionPage.locator('.modal').count(), 0);
     assert.equal(
       await regressionPage.evaluate(
-        () => JSON.parse(localStorage.getItem('sander-kat.avontuur.v1')).settings.assistance,
+        () => JSON.parse(localStorage.getItem('sander-kat.avontuur.v1')).settings.reducedMotion,
       ),
       true,
     );

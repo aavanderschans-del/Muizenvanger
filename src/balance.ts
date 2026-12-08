@@ -2,9 +2,9 @@ export const BALANCE = {
   distance: 850,
   walkSpeed: 48,
   sprintSpeed: 70,
-  secondsPerSection: 20,
+  secondsPerSection: 18,
   assistedSecondsPerSection: 28,
-  limit: 0.72,
+  limit: 0.66,
   assistedLimit: 0.94,
 } as const;
 
@@ -54,9 +54,9 @@ export function balanceWeather(phase: number) {
   const cycle = Math.floor(phase / 10),
     t = phase % 10,
     direction = cycle % 2 === 0 ? 1 : -1;
-  const gust = t >= 6 && t < 7.6 ? Math.sin(((t - 6) / 1.6) * Math.PI) * 1.45 * direction : 0;
+  const gust = t >= 6 && t < 7.6 ? Math.sin(((t - 6) / 1.6) * Math.PI) * 1.65 * direction : 0;
   return {
-    force: Math.sin(phase * 1.1) * 0.7 + Math.sin(phase * 2.7 + 0.3) * 0.25 + gust,
+    force: Math.sin(phase * 1.1) * 0.76 + Math.sin(phase * 2.7 + 0.3) * 0.27 + gust,
     stage: t >= 4.7 && t < 6 ? 'warning' : t >= 6 && t < 7.6 ? 'gust' : 'calm',
     direction: direction > 0 ? 'rechts' : 'links',
     until: Math.max(0, 6 - t),
@@ -119,7 +119,7 @@ export function advanceBalance(
       state.tilt = state.velocity = 0;
     } else {
       const walking = Math.abs(state.speed) / BALANCE.walkSpeed;
-      const loose = isLooseRope(state.progress) ? 1.55 : 1;
+      const loose = isLooseRope(state.progress) ? 1.7 : 1;
       const weather = balanceWeather(state.phase).force * (assistance ? 0.62 : 1);
       const steps =
         (Math.sin((state.progress * BALANCE.distance) / 16) * 0.5 +

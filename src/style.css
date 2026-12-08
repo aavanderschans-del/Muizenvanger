@@ -2330,3 +2330,139 @@ input[type='range'] {
     display: none;
   }
 }
+
+/* Campaign travel and detective boards share the paper-and-ink game interface. */
+.travel-choices {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+}
+.travel-choices .text-button {
+  text-align: left;
+  padding: 0.3rem 0;
+  font-size: 0.82rem;
+}
+.travel-choices button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.puzzle-notes {
+  padding-left: 1.25rem;
+  line-height: 1.65;
+}
+.puzzle-notes li {
+  margin-bottom: 0.45rem;
+}
+.puzzle-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.2rem 0;
+}
+.aid-note {
+  border-left: 3px solid #728b57;
+  padding: 0.65rem 0.9rem;
+  background: #e8eddb;
+}
+.maze-board {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  max-width: 430px;
+  margin: 1rem auto;
+  border: 5px solid #61584c;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #d9cba7;
+}
+.maze-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #c1af8f;
+  color: #536e42;
+  position: relative;
+}
+.maze-cell.wall {
+  background: #6a705e;
+  border-color: #7d8270;
+  box-shadow: inset 0 2px 3px #ffffff18;
+}
+.maze-cell .sprite {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.maze-cell.gate-closed {
+  background: #b86149;
+  color: white;
+}
+.maze-cell.gate-open {
+  background: #a9bb85;
+}
+.maze-controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.55rem;
+}
+.finale-art {
+  text-align: center;
+}
+.finale-art .sprite {
+  width: 130px;
+  height: 130px;
+}
+.gift-hint {
+  font:
+    1.6rem 'Fraunces',
+    serif;
+  color: #536e42;
+  text-align: center;
+  padding: 1rem;
+}
+.final-score {
+  text-align: center;
+  font-size: 1.2rem;
+}
+.sequence-slots {
+  flex-wrap: wrap;
+}
+.is-campaign .area-label {
+  display: none;
+}
+@media (max-width: 650px) {
+  .is-campaign .minimap {
+    display: none;
+  }
+  .is-campaign .health-hud {
+    top: 10px;
+    left: 10px;
+  }
+  .is-campaign .challenge-hud {
+    top: 60px;
+    width: min(320px, calc(100% - 24px));
+  }
+  .is-campaign .challenge-hud strong {
+    font-size: 0.86rem;
+  }
+  .maze-board {
+    max-width: 330px;
+  }
+  .sequence-slots span {
+    min-width: 38px;
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 650px) {
+  .is-campaign .challenge-hud {
+    padding: 0.6rem 0.8rem;
+  }
+  .is-campaign .challenge-hud p {
+    margin: 0.25rem 0;
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
+  .is-campaign .challenge-hud small {
+    font-size: 0.65rem;
+  }
+}

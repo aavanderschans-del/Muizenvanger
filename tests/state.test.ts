@@ -17,8 +17,8 @@ test('een nieuw avontuur begint bij het eerste spoor', () => {
   assert.equal(s.medallions.length, 0);
 });
 
-test('de dependency map blokkeert overslaan en houdt toekomstige uitdagingen dicht', () => {
-  for (let id = 1; id <= 4; id++) {
+test('de dependency map blokkeert overslaan en opent alle volgende uitdagingen in volgorde', () => {
+  for (let id = 1; id <= 24; id++) {
     assert.equal(
       canStart(
         id,
@@ -28,9 +28,9 @@ test('de dependency map blokkeert overslaan en houdt toekomstige uitdagingen dic
     );
     if (id > 1) assert.equal(canStart(id, []), false);
   }
-  assert.equal(canStart(5, [1, 2, 3, 4]), false);
+  assert.equal(canStart(5, [1, 2, 3, 4]), true);
   assert.equal(CHALLENGES.length, 24);
-  assert.equal(activeChallenge([1, 2, 3, 4]), undefined);
+  assert.equal(activeChallenge([1, 2, 3, 4])?.id, 5);
 });
 
 test('een beschadigd of oud savebestand geeft een bruikbaar avontuur', () => {
@@ -78,7 +78,7 @@ test('een checkpoint kan maar één keer zijn beloning geven', () => {
   store.data = freshSave();
   store.complete(1);
   store.complete(1);
-  assert.equal(store.data.fish, 5);
+  assert.equal(store.data.fish, 1);
   assert.deepEqual(store.data.completed, [1]);
   store.complete(4);
   store.complete(4);

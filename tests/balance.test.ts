@@ -4,6 +4,7 @@ import {
   advanceBalance,
   createBalanceState,
   balanceWeather,
+  balanceTimeLimit,
   isLooseRope,
   BALANCE,
   type BalanceState,
@@ -108,4 +109,37 @@ test('lopen vergroot het gewiebel en sprinten vergroot het nog meer', () => {
   });
   assert.ok(Math.abs(states[1].tilt) > Math.abs(states[0].tilt));
   assert.ok(Math.abs(states[2].tilt) > Math.abs(states[1].tilt));
+});
+
+test('hulp geeft extra sectietijd zonder de normale tijdslimiet te versoepelen', () => {
+  const normal = createBalanceState();
+  const assisted = createBalanceState();
+  for (const state of [normal, assisted])
+    Object.assign(state, { started: true, everStarted: true, progress: 0.02 });
+  let normalTimeout = false;
+  for (let frame = 0; frame < 120 * (balanceTimeLimit(false) + 1); frame++) {
+    if (advanceBalance(normal, { forward: 0, steer: 0, sprint: false }, step) === 'timeout')
+      normalTimeout = true;
+    advanceBalance(assisted, { forward: 0, steer: 0, sprint: false }, step, true);
+  }
+  assert.equal(normalTimeout, true);
+  assert.equal(normal.falls, 1);
+  assert.equal(assisted.falls, 0);
+  assert.ok(assisted.sectionTime < balanceTimeLimit(true));
+});
+
+test('een verdiend rustpunt blijft behouden na een nieuwe fout en veilig wachten', () => {
+  const state = createBalanceState();
+  for (let frame = 0; frame < 120 * 30 && !state.checkpoint; frame++)
+    advanceBalance(state, steering(state), step);
+  assert.equal(state.checkpoint, 0.5);
+  for (let frame = 0; frame < 120 * 3; frame++)
+    advanceBalance(state, { forward: 0, steer: 0, sprint: false }, step);
+  assert.equal(state.progress, 0.5);
+  assert.equal(state.sectionTime, 0);
+  for (let frame = 0; frame < 120 * 8 && !state.falls; frame++)
+    advanceBalance(state, { forward: 1, steer: 1, sprint: true }, step);
+  assert.equal(state.falls, 1);
+  assert.equal(state.progress, 0.5);
+  assert.equal(state.started, false);
 });

@@ -1,0 +1,170 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import { ensureTestServer } from './test-server.mjs';
+import { mkdir } from 'node:fs/promises';
+import { PUZZLES } from '../src/puzzles.ts';
+const url = process.env.SANDER_URL || 'http://127.0.0.1:3000';
+const stop = await ensureTestServer(url);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  headless: true,
+  args: process.env.CI ? ['--no-sandbox'] : [],
+});
+const page = await browser.newPage({ viewport: { width: 1536, height: 1024 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+const out = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
+await mkdir(out, { recursive: true });
+async function read() {
+  return page.evaluate(async () => {
+    const { game } = await import(
+      [...document.scripts].find((s) => s.src.includes('/src/main.ts')).src
+    );
+    const s = game.scene.getScene('campaign');
+    return {
+      id: s.id,
+      active: s.scene.isActive(),
+      r: s.runner && { ...s.runner },
+      level: s.level,
+      mouse: s.targets[0] && { x: s.targets[0].x, y: s.targets[0].y },
+      completed: s.completed,
+      clock: s.clock,
+    };
+  });
+}
+async function seed(id) {
+  await page.goto(url);
+  await page.locator('#loading.loaded').waitFor({ state: 'attached' });
+  await page.evaluate(async (id) => {
+    const { store, freshSave, validateSave } = await import('/src/state.ts');
+    const s = freshSave();
+    s.introSeen = true;
+    s.completed = Array.from({ length: id - 1 }, (_, i) => i + 1);
+    s.chapter = id <= 8 ? 1 : id <= 13 ? 2 : id <= 18 ? 3 : id <= 22 ? 4 : 5;
+    s.fish = 12;
+    store.data = validateSave(s);
+    store.save();
+  }, id);
+  await page.reload();
+  await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
+}
+let keys = new Set();
+async function setKeys(wanted) {
+  const next = new Set(wanted);
+  for (const k of keys) if (!next.has(k)) await page.keyboard.up(k);
+  for (const k of next) if (!keys.has(k)) await page.keyboard.down(k);
+  keys = next;
+}
+try {
+  const ids = process.env.SANDER_TRIALS
+    ? process.env.SANDER_TRIALS.split(',').map(Number)
+    : [5, 8, 9, 18, 19, 20, 23, 24];
+  for (const id of ids) {
+    await setKeys([]);
+    await seed(id);
+    let next = 1,
+      falls = 0,
+      pauseUntil = 0,
+      steps = 0;
+    const deadline = Date.now() + 240000;
+    while (Date.now() < deadline) {
+      const s = await read();
+      if (s.completed) break;
+      if (await page.getByRole('button', { name: 'Opnieuw proberen', exact: true }).isVisible())
+        await page.getByRole('button', { name: 'Opnieuw proberen', exact: true }).click();
+      const r = s.r,
+        l = s.level;
+      if (r.falls > falls) {
+        next = r.checkpoint + 1;
+        falls = r.falls;
+        pauseUntil = Date.now() + 300;
+      }
+      if (Date.now() < pauseUntil) {
+        await setKeys([]);
+        await page.waitForTimeout(70);
+        continue;
+      }
+      if (r.grounded >= next) next = r.grounded + 1;
+      next = Math.min(l.platforms.length - 1, Math.max(next, r.checkpoint + 1));
+      const p = l.platforms[next],
+        wave = Math.sin((r.elapsed / (p.period || 4)) * Math.PI * 2 + (p.phase || 0)),
+        at = { x: p.x + (p.moveX || 0) * wave, y: p.y + (p.moveY || 0) * wave };
+      const dx = at.x - r.x,
+        dir = Math.sign(dx);
+      let jump = false;
+      if (r.grounded >= 0) {
+        const g = l.platforms[r.grounded],
+          w = Math.sin((r.elapsed / (g.period || 4)) * Math.PI * 2 + (g.phase || 0)),
+          edge = g.x + (g.moveX || 0) * w + dir * (g.width / 2 - 28);
+        if (Math.abs(r.x - edge) < 22 || Math.sign(edge - r.x) !== dir) jump = true;
+      } else if (
+        l.doubleJump &&
+        r.jumps === 1 &&
+        r.vy > -50 &&
+        (Math.abs(dx) > 65 || r.y > at.y - 15)
+      )
+        jump = true;
+      let x = Math.abs(dx) < 22 ? 0 : dir;
+      if (s.mouse && Math.abs(r.x - l.goal.x) < 70 && Math.abs(r.y - l.goal.y) < 80) {
+        x = Math.abs(s.mouse.x - r.x) < 35 ? 0 : Math.sign(s.mouse.x - r.x);
+        jump = false;
+        await page.keyboard.press('f');
+      }
+      await setKeys(['Shift', ...(x ? [x > 0 ? 'd' : 'a'] : [])]);
+      if (jump) await page.keyboard.press('Space');
+      await page.waitForTimeout(35);
+      if (++steps % 400 === 0)
+        console.log(
+          'PROGRESS',
+          id,
+          JSON.stringify({ next, falls, x: r.x, y: r.y, cp: r.checkpoint }),
+        );
+    }
+    await setKeys([]);
+    const s = await read();
+    console.log(
+      'PLATFORM',
+      id,
+      JSON.stringify({
+        completed: s.completed,
+        falls: s.r.falls,
+        seconds: s.r.elapsed,
+        checkpoint: s.r.checkpoint,
+      }),
+    );
+    await page.screenshot({ path: `${out}/campaign-${id}.png`, fullPage: true });
+    assert.equal(s.completed, true, `trial ${id} did not finish via keyboard`);
+    if (id === 5) {
+      await page.getByRole('button', { name: 'Verder op muizenjacht', exact: true }).click();
+      await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
+      await page.waitForFunction(() =>
+        document.querySelector('#challenge-hud')?.textContent.includes('De hond'),
+      );
+      const saved = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('sander-kat.avontuur.v1')),
+      );
+      assert.equal(saved.skills.doubleJump, true);
+      console.log('TRANSITION 5 -> 6, skill and live HUD passed');
+    }
+    if (id === 24) {
+      await page.getByRole('button', { name: 'Leg de medaillons neer', exact: true }).click();
+      for (const answer of PUZZLES[25].answer)
+        await page.getByRole('button', { name: answer, exact: true }).click();
+      const saved = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('sander-kat.avontuur.v1')),
+      );
+      assert.equal(saved.medallions.length, 6);
+      assert.equal(saved.finalSolved, true);
+      assert.match(
+        await page.locator('.final-score').textContent(),
+        new RegExp(String(saved.fish * 100)),
+      );
+      await page.screenshot({ path: `${out}/campaign-actual-finish.png`, fullPage: true });
+      console.log('TRANSITION actual final capture -> medallion puzzle -> gift passed');
+    }
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  await stop();
+}
