@@ -21,7 +21,7 @@ De aangeleverde spelbeschrijving is de productbriefing. De huidige implementatie
 
 ```mermaid
 flowchart LR
-  C1[1. Drie sporen] --> C2[2. Waslijn]
+  C1[1. Vier kleurclues] --> C2[2. Waslijn]
   C2 --> C3[3. Schoorstenen]
   C3 --> C4[4. Rinus / medaillon 1]
   C4 -.-> C5[5. Bosparcours / dubbele sprong]

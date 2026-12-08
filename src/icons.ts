@@ -28,8 +28,9 @@ const paths: Record<string, string> = {
 export function icon(name: string, cls = '') {
   return `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="${name === 'paw' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${name === 'paw' ? '0' : '1.7'}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.sparkle}</svg>`;
 }
-export function sprite(frame: number, cls = '') {
-  return `<span class="sprite ${cls}" style="--sx:${frame % 6};--sy:${Math.floor(frame / 6)}" aria-hidden="true"></span>`;
+export function sprite(frame: number, cls = '', sheet = 'sprites') {
+  const columns = sheet === 'challengeArt' ? 2 : 6;
+  return `<span class="sprite ${sheet === 'challengeArt' ? 'challenge-art' : ''} ${cls}" style="--sx:${frame % columns};--sy:${Math.floor(frame / columns)}" aria-hidden="true"></span>`;
 }
 export function escape(text: string) {
   return text.replace(

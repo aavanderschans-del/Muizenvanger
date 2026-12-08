@@ -102,7 +102,11 @@ export async function verifyRegressions(page) {
     await settleFrames();
 
     const baseline = await scene();
-    assert.equal(baseline.tweens, 3, 'De drie ongevonden sporen hebben elk één glansanimatie');
+    assert.equal(
+      baseline.tweens,
+      4,
+      'De vier ongevonden aanwijzingen hebben elk één glansanimatie',
+    );
     for (let attempt = 0; attempt < 8; attempt++) {
       await workbench();
       await regressionPage

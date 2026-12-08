@@ -33,9 +33,9 @@ Met `npm run test:standalone` controleer je het zelfstandige bestand via een int
 
 ## Wat is speelbaar?
 
-1. **Het spoor van de dieven:** verken het plein, verzamel drie verschillende sporen en open het opsporingsdagboek.
-2. **De wiebelende waslijnen:** houd je evenwicht tegen wisselende wind. Een checkpoint halverwege voorkomt onnodig verlies. De totale pogingstijd wordt als persoonlijk record bewaard.
-3. **Het geheim van de schoorstenen:** leid de kleurenvolgorde af uit de gevonden sporen. Verkeerde combinaties zijn onbeperkt opnieuw te proberen.
+1. **Het spoor van de dieven:** verken het plein, verzamel vier gekleurde voorwerpen en open het opsporingsdagboek.
+2. **De wiebelende waslijnen:** loop zelf vooruit met W/↑ en stuur tegelijk bij met A/D of ←/→. Lopen en sprinten laten de lijn sterker wiebelen. Rem af voor slappe stukken en aangekondigde windstoten. Iedere helft heeft 20 seconden (28 met hulp); het rustpunt bewaart de eerste helft. De totale pogingstijd, inclusief herkansingen, wordt als record voor deze versie bewaard.
+3. **Het geheim van de schoorstenen:** combineer de briefjes bij het groene blad, de blauwe knoop, de gele veer en de rode sjaal. De vier voorwaarden laten precies één volgorde toe. Verkeerde combinaties zijn onbeperkt opnieuw te proberen.
 4. **Een kat landt altijd op zijn pootjes:** ontwijk de aangekondigde sprint van Razende Rinus, spring over hem heen en gebruik drie korte vangmomenten. Verdien je eerste medaillon.
 
 De openingsvertelling, vissen, minimap, mist op de kaart, grotere wereldkaart, inventaris, dagboek, hints, instellingen, checkpointopslag en het ontwikkelmenu zijn aangesloten. Na Rinus is duidelijk aangegeven dat de volgende bouwfase nog volgt. De eindhint wordt hier niet als eindbeloning getoond.
@@ -63,6 +63,10 @@ Op kleine schermen staan een virtuele joystick en actieknoppen in beeld. Met het
 Opslag gebeurt uitsluitend lokaal onder `sander-kat.avontuur.v1` in `localStorage`. Gebiedspositie en kaart worden ongeveer iedere 2,5 seconden opgeslagen; gevonden items, opgeloste uitdagingen en instellingen onmiddellijk. Een beschadigde save wordt gevalideerd en waar nodig hersteld naar veilige waarden. Bij geblokkeerde opslag kun je verder spelen; de status meldt dat bewaren niet beschikbaar is.
 
 Saves zijn gekoppeld aan browser en websiteadres. Een andere browser, privévenster of ander previewadres heeft een eigen voortgang. **Nieuw avontuur** vraagt eerst bevestiging voordat de lokale voortgang wordt gewist.
+
+## Bestaande saves en opnieuw proberen
+
+Bestaande saves blijven behouden. De oude pootafdruk wordt gemigreerd naar het groene blad; de nieuwe blauwe knoop is nog op het plein te vinden. Voltooide uitdagingen, vissen en medaillons worden niet gewist. De waslijn en de schoorsteenpuzzel kun je opnieuw spelen via hun gewone interactiepunten. Dat geeft geen dubbele beloningen. De moeilijkere waslijn gebruikt een apart record (`balanceV2`); oude records blijven in de save bewaard.
 
 ## Ontwikkelmenu
 
@@ -106,8 +110,8 @@ De zichtbare wereld en personages gebruiken gegenereerde illustraties; tekst, in
 ## Bekende beperkingen / volgende bouwfasen
 
 - Hoofdstuk 2–6 en uitdagingen 5–24 zijn nog niet speelbaar; zie de [roadmap](docs/roadmap.md).
-- Dit eerste hoofdstuk is een compacte demonstratie, geen gebalanceerde speelduur van 90 minuten. De drie volgende kleurhints maken de introductiepuzzel bewust overzichtelijk.
-- De huidige waslijn is een evenwichtsproef in de bestaande wereld. Een uitgebreidere dakroute, bewegende obstakels en perfecte-landingsreeksen volgen in een volgende art-/movementpass.
+- Dit eerste hoofdstuk is een compacte demonstratie, geen gebalanceerde speelduur van 90 minuten. De vier kleurclues zijn een logische introductiepuzzel; de waslijn vraagt actief lopen en balanceren.
+- De huidige waslijn combineert zelf lopen, tegensturen, remmen, slappe stukken en aangekondigde windstoten. Een uitgebreidere dakroute, bewegende obstakels en perfecte-landingsreeksen volgen in een volgende art-/movementpass.
 - Rinus heeft één duidelijk aangekondigd sprintpatroon met drie vangmomenten. Uitgebreidere acrobatische bossfases volgen later.
 - Dubbele sprong en de snelheidsflag hebben al effect via de werkbank. Nachtzicht en muurklimmen moeten nog aan hun eigen gebieden gekoppeld worden.
 - De openingsscène is een geïllustreerde tekstvertelling, nog geen geanimeerde cutscene.

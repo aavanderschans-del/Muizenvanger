@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
-import { CONFIG, CLUES, activeChallenge } from './data';
+import { CONFIG, CLUES, CLUE_COLORS, activeChallenge } from './data';
+import {
+  advanceBalance,
+  createBalanceState,
+  balanceWeather,
+  balanceLimit,
+  balanceTimeLimit,
+  isLooseRope,
+  BALANCE,
+} from './balance';
 import { store, events, emit } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
@@ -21,6 +30,8 @@ export class AdventureScene extends Phaser.Scene {
   fog!: Phaser.GameObjects.Graphics;
   fx!: Phaser.GameObjects.Graphics;
   balanceArt!: Phaser.GameObjects.Container;
+  balanceRopes: Phaser.GameObjects.Image[] = [];
+  balanceLaundry: Phaser.GameObjects.Image[] = [];
   lasso!: Phaser.GameObjects.Image;
   targets: Target[] = [];
   nearest?: Target;
@@ -35,11 +46,7 @@ export class AdventureScene extends Phaser.Scene {
   lastAttack = -10000;
   lastHit = -10000;
   mode: 'explore' | 'balance' | 'boss' = 'explore';
-  balanceTime = 0;
-  balanceElapsed = 0;
-  balancePosition = 0;
-  balanceVelocity = 0;
-  balanceProgress = 0;
+  balance = createBalanceState();
   boss?: Phaser.GameObjects.Image;
   bossPhase: BossPhase = 'warning';
   bossTimer = 0;
@@ -59,10 +66,20 @@ export class AdventureScene extends Phaser.Scene {
     this.load.image('village', '/assets/dakendorp.png');
     this.load.spritesheet('sprites', '/assets/sprites.png', { frameWidth: 256, frameHeight: 256 });
     this.load.spritesheet('props', '/assets/props.png', { frameWidth: 512, frameHeight: 512 });
+    this.load.image('challengeArtSource', '/assets/challenge-art.png');
   }
   create() {
     emit('challenge-hud', null);
     emit('prompt', '');
+    document.querySelector('.game-frame')!.classList.remove('is-balancing');
+    document.querySelector('[data-action="interact"]')!.setAttribute('aria-label', 'Onderzoeken');
+    if (!this.textures.exists('challengeArt')) {
+      const source = this.textures.get('challengeArtSource').getSourceImage() as HTMLImageElement;
+      this.textures.addSpriteSheet('challengeArt', source, {
+        frameWidth: source.width / 2,
+        frameHeight: source.height / 2,
+      });
+    }
     this.x = store.data.checkpoint.x;
     this.y = store.data.checkpoint.y;
     this.checkpoint = { ...store.data.checkpoint };
@@ -89,10 +106,22 @@ export class AdventureScene extends Phaser.Scene {
     this.fog = this.add.graphics().setDepth(1500);
     this.fx = this.add.graphics().setDepth(1900);
     this.balanceArt = this.add.container(0, 0).setDepth(1800).setVisible(false);
-    for (const x of [480, 770, 1060])
-      this.balanceArt.add(this.add.image(x, 505, 'props', 0).setDisplaySize(370, 170));
-    for (const x of [330, 1210])
-      this.balanceArt.add(this.add.image(x, 505, 'props', 1).setDisplaySize(155, 155));
+    this.balanceRopes = [480, 770, 1060].map((x) =>
+      this.add.image(x, 505, 'challengeArt', 2).setDisplaySize(370, 170),
+    );
+    this.balanceArt.add(this.balanceRopes);
+    this.balanceLaundry = [615, 990].map((x) =>
+      this.add.image(x, 450, 'challengeArt', 3).setDisplaySize(110, 110).setOrigin(0.5, 0.2),
+    );
+    this.balanceArt.add(this.balanceLaundry);
+    for (const x of [330, 775, 1210])
+      this.balanceArt.add(
+        this.add
+          .image(x, 505, 'props', 1)
+          .setDisplaySize(x === 775 ? 110 : 155, x === 775 ? 110 : 155),
+      );
+    for (const x of [775, 1210])
+      this.balanceArt.add(this.add.image(x, 473, 'props', 4).setDisplaySize(77, 77));
     this.lasso = this.add
       .image(0, 0, 'props', 2)
       .setDisplaySize(135, 135)
@@ -132,7 +161,8 @@ export class AdventureScene extends Phaser.Scene {
     const compact = w < 650 || w / h > 2.2;
     camera.setZoom(compact ? Math.max(w / 900, h / 800) : Math.min(w / 1536, h / 1024));
     camera.setBounds(0, 0, 1536, 1024);
-    if (compact) camera.startFollow(this.shadow, true, 0.12, 0.12);
+    if (compact)
+      camera.startFollow(this.shadow, true, 0.12, 0.12, 0, this.mode === 'balance' ? 110 : 0);
     else {
       camera.stopFollow();
       camera.centerOn(768, 512);
@@ -196,9 +226,17 @@ export class AdventureScene extends Phaser.Scene {
     this.targets.push({ x: 900, y: 340, type: 'chimneys', name: 'Schoorstenen onderzoeken' });
     CLUES.forEach((c) => {
       if (s.clues.includes(c.id)) return;
-      const art = this.addArt(c.x, c.y, c.frame, c.id === 'paw' ? 85 : 74);
+      const art = this.addArt(c.x, c.y, c.frame, 78, c.sheet);
       this.targets.push({ x: c.x, y: c.y, name: c.name, type: 'clue', id: c.id, sprite: art });
-      const glow = this.add.circle(c.x, c.y - 24, 29, 0xffedb5, 0.13).setDepth(c.y - 2);
+      const glow = this.add
+        .circle(
+          c.x,
+          c.y - 24,
+          29,
+          Phaser.Display.Color.HexStringToColor(CLUE_COLORS[c.color]).color,
+          0.2,
+        )
+        .setDepth(c.y - 2);
       this.decor.add(glow);
       if (!s.settings.reducedMotion)
         this.tweens.add({
@@ -373,18 +411,20 @@ export class AdventureScene extends Phaser.Scene {
       });
       audio.play('item');
       const all = CLUES.every((clue) => store.data.clues.includes(clue.id));
-      if (all) store.complete(1);
+      const newlyCompleted = all && !store.data.completed.includes(1);
+      if (newlyCompleted) store.complete(1);
       this.refreshWorld();
       emit('dialog', {
         title: c.name,
         text:
           c.text +
           (all
-            ? ' De drie sporen zijn compleet. Je opsporingsdagboek is bijgewerkt. Bij de waslijn zie je een nieuwe route.'
+            ? ' Alle vier de aanwijzingen zijn gevonden. Je dagboek is bijgewerkt. Bij de waslijn kun je verder.'
             : ''),
         frame: c.frame,
+        sheet: c.sheet,
         after: () => {
-          if (all) {
+          if (newlyCompleted) {
             audio.play('win');
             emit('toast', 'Uitdaging voltooid · +5 vissen · Checkpoint opgeslagen');
           }
@@ -395,12 +435,12 @@ export class AdventureScene extends Phaser.Scene {
       emit('dialog', { title: 'Onderzoeken', text: 'Een uitstekend avondmaal.', frame: undefined });
     if (target.type === 'balance') {
       if (!store.data.completed.includes(1)) {
-        emit('toast', 'Eerst de drie sporen vinden. Die muizen zijn niet ver weg.');
+        emit('toast', 'Zoek eerst de vier gekleurde aanwijzingen op het plein.');
         return;
       }
       emit('dialog', {
         title: 'De wiebelende waslijnen',
-        text: 'De wind trekt aan je laarzen. Houd de poot in het groene midden met A/D of de pijltjes. Op mobiel gebruik je de joystick. Blijf 18 seconden in evenwicht. Druk op E om een poging te verlaten. Halverwege wacht een checkpoint.',
+        text: `Loop zelf vooruit met W of ↑. A/D of ←/→ houdt je in evenwicht; S of ↓ laat je terugstappen. Stappen laten de lijn wiebelen: laat W los om te remmen, vooral op de slappe stukken en bij aangekondigde windstoten. Op mobiel: joystick omhoog om te lopen, opzij om bij te sturen. Bereik elke vlag binnen ${BALANCE.secondsPerSection} seconden (${BALANCE.assistedSecondsPerSection} met hulp). Halverwege kun je veilig landen. E verlaat de proef.`,
         frame: 4,
         button: 'Op de waslijn',
         after: () => this.startBalance(),
@@ -408,11 +448,7 @@ export class AdventureScene extends Phaser.Scene {
     }
     if (target.type === 'chimneys') {
       if (!store.data.completed.includes(2)) {
-        emit('toast', 'De geheime toegang ligt hoger. Probeer eerst de wiebelende waslijnen.');
-        return;
-      }
-      if (store.data.completed.includes(3)) {
-        emit('toast', 'De schoorstenen zingen nog na. Rinus wacht rechts op het plein.');
+        emit('toast', 'Volg eerst de waslijn om de schoorstenen te kunnen activeren.');
         return;
       }
       emit('open', 'chimneys');
@@ -420,7 +456,7 @@ export class AdventureScene extends Phaser.Scene {
     if (target.type === 'boss')
       emit('dialog', {
         title: '“Vang me dan, sportkat!”',
-        text: 'Rinus springt in een rechte lijn. De rode baan verklapt waar hij landt: stap opzij of spring. Na zijn sprint is hij even duizelig. Ga dichtbij staan en druk op F om hem te vangen. Drie goede vangmomenten zijn genoeg.',
+        text: 'Rinus sprint recht op je af. De rode baan toont zijn route: stap opzij of spring eroverheen. Na zijn sprint is hij even duizelig. Ga dichtbij staan en druk op F om hem te grijpen. Na drie goede vangmomenten is hij gevangen.',
         frame: 6,
         button: 'De jacht begint',
         after: () => this.startBoss(),
@@ -497,80 +533,126 @@ export class AdventureScene extends Phaser.Scene {
         .map((t) => ({
           x: t.x,
           y: t.y,
-          color: t.type === 'clue' ? '#f7cf70' : t.type === 'next' ? '#719658' : '#e36e49',
+          color:
+            t.type === 'clue'
+              ? CLUE_COLORS[CLUES.find((clue) => clue.id === t.id)!.color]
+              : t.type === 'next'
+                ? '#719658'
+                : '#e36e49',
         })),
     });
   }
   startBalance() {
     this.mode = 'balance';
-    this.balanceTime = 0;
-    this.balanceElapsed = 0;
-    this.balancePosition = 0;
-    this.balanceVelocity = 0;
-    this.balanceProgress = 0;
+    this.balance = createBalanceState();
     this.checkpoint = { x: this.x, y: this.y };
-    this.x = 360;
-    this.y = 500;
-    emit('prompt', 'De waslijn verlaten');
-    this.lastPrompt = 'De waslijn verlaten';
-    this.decor.setAlpha(0.45);
+    this.x = 350;
+    this.y = 510;
+    this.decor.setAlpha(0.35);
     this.fog.setAlpha(0.25);
     this.fx.clear();
     this.balanceArt.setVisible(true);
+    document.querySelector('.game-frame')!.classList.add('is-balancing');
+    document
+      .querySelector('[data-action="interact"]')!
+      .setAttribute('aria-label', 'Waslijn verlaten');
+    this.configureCamera();
+    emit('prompt', 'De waslijn verlaten');
+    this.lastPrompt = 'De waslijn verlaten';
   }
   updateBalance(dt: number) {
     if (controls.take('interact')) {
       this.endBalance();
-      emit('toast', 'Even terug op vaste grond. Je kunt altijd opnieuw proberen.');
+      emit('toast', 'Terug op het dak. Je kunt de waslijn opnieuw proberen.');
       return;
     }
     controls.take('jump');
     controls.take('attack');
     controls.take('special');
-    this.balanceTime += dt;
-    this.balanceElapsed += dt;
-    const v = controls.vector;
-    const wind = Math.sin(this.balanceTime * 1.6) * 0.2 + Math.sin(this.balanceTime * 3.1) * 0.075;
-    this.balanceVelocity += (wind + v.x * 0.85 + this.balancePosition * 0.48) * dt;
-    this.balanceVelocity *= Math.pow(0.12, dt);
-    this.balancePosition += this.balanceVelocity * dt;
-    this.balanceProgress += dt / 18;
-    const limit = store.data.settings.assistance ? 0.72 : 0.46;
-    this.fx.clear();
-    this.x = 350 + this.balanceProgress * 850;
-    this.y = 510 + this.balancePosition * 55;
+    const v = controls.vector,
+      assisted = store.data.settings.assistance;
+    const event = advanceBalance(
+      this.balance,
+      { forward: -v.y, steer: v.x, sprint: controls.sprint },
+      dt,
+      assisted,
+    );
+    const b = this.balance,
+      weather = balanceWeather(b.phase);
+    this.x = 350 + b.progress * BALANCE.distance;
+    this.y = 510 + b.tilt * 35;
     this.hero
-      .setPosition(this.x, this.y)
-      .setFrame(1)
-      .setAngle(this.balancePosition * 25);
-    this.shadow.setPosition(this.x, this.y + 9);
+      .setPosition(this.x, this.y - Math.sin(b.progress * 55) * Math.min(3, Math.abs(b.speed) / 15))
+      .setFrame(Math.abs(b.speed) < 3 ? 0 : b.speed < 0 ? 3 : 1)
+      .setAngle(b.tilt * 27);
+    this.shadow.setPosition(this.x, this.y + 8);
+    this.balanceRopes.forEach((rope) =>
+      rope.setAngle(
+        store.data.settings.reducedMotion
+          ? 0
+          : b.tilt * 1.5 + (Math.sin(b.phase * 7) * Math.abs(b.speed)) / BALANCE.walkSpeed,
+      ),
+    );
+    this.balanceLaundry.forEach((cloth, i) =>
+      cloth.setAngle(
+        store.data.settings.reducedMotion
+          ? 0
+          : Math.sin(b.phase * 2 + i) * (3 + Math.abs(weather.force) * 5),
+      ),
+    );
+    const limit = balanceLimit(assisted),
+      remaining = Math.max(0, balanceTimeLimit(assisted) - b.sectionTime);
+    const warning =
+      weather.stage === 'warning'
+        ? `Windstoot naar ${weather.direction} over ${weather.until.toFixed(1)} s`
+        : weather.stage === 'gust'
+          ? `Windstoot naar ${weather.direction} — rem af!`
+          : isLooseRope(b.progress)
+            ? 'Slappe lijn — korte stappen!'
+            : Math.abs(b.speed) > 50
+              ? 'Sneller lopen = meer gewiebel'
+              : 'Loop vooruit en stuur tegelijk bij';
     emit(
       'challenge-hud',
-      `<strong>De wiebelende waslijnen</strong><div class="balance-meter"><span class="balance-safe" style="width:${limit * 100}%"></span><i style="left:${50 + this.balancePosition * 50}%"></i></div><div class="challenge-details"><span>A / D · Houd het midden</span><b>${Math.min(18, this.balanceTime).toFixed(1)} / 18 s</b></div><div class="time-track"><i style="width:${Math.min(100, this.balanceProgress * 100)}%"></i></div>`,
+      `<strong>De wiebelende waslijnen</strong><div class="rope-weather ${weather.stage}">${warning}</div><div class="balance-meter"><span class="balance-safe" style="width:${limit * 100}%"></span><i style="left:${Math.max(3, Math.min(97, 50 + b.tilt * 50))}%"></i></div><div class="challenge-details"><span>${b.checkpoint ? 'Naar de eindvlag' : 'Naar het rustpunt'}</span><b>${remaining.toFixed(1)} s over</b></div><div class="time-track"><i style="width:${b.progress * 100}%"></i></div><div class="balance-controls"><span class="keyboard-help">W / ↑ lopen · A/D / ↔ evenwicht · loslaten = remmen</span><span class="touch-help">Joystick ↑ lopen · ↔ evenwicht · loslaten = remmen</span></div>`,
     );
-    if (Math.abs(this.balancePosition) > limit) {
-      const checkpoint = this.balanceProgress >= 0.5;
+    if (event === 'checkpoint') {
+      audio.play('item');
+      emit('toast', 'Rustpunt bereikt! Vanaf hier hoef je alleen de tweede helft opnieuw.');
+    }
+    if (event === 'fall' || event === 'timeout') {
       audio.play('hurt');
-      this.balancePosition = 0;
-      this.balanceVelocity = 0;
-      this.balanceProgress = checkpoint ? 0.5 : 0;
-      this.balanceTime = checkpoint ? 9 : 0;
       emit(
         'toast',
-        checkpoint
-          ? 'Bijna, Sander! Je hervat vanaf het midden.'
-          : 'Bijna, Sander! Kleine correcties houden je op de lijn.',
+        event === 'timeout'
+          ? 'Te laat bij de vlag. Houd genoeg tempo; probeer het opnieuw.'
+          : b.checkpoint
+            ? 'Van de lijn! Je begint weer bij het rustpunt.'
+            : 'Van de lijn! Rem af voor je een grote correctie maakt.',
       );
     }
-    if (this.balanceProgress >= 1) {
-      const record = this.balanceElapsed;
-      store.change((s) => (s.records.balance = Math.min(s.records.balance || Infinity, record)));
+    if (this.clock - this.lastSave > 2500) {
+      store.change((s) => {
+        s.playSeconds += 2.5;
+        s.checkpoint = { ...this.checkpoint };
+      }, false);
+      this.lastSave = this.clock;
+    }
+    if (this.clock - this.lastMap > 160) {
+      this.lastMap = this.clock;
+      this.reveal();
+      this.publishMap();
+    }
+    if (event === 'complete') {
+      store.change(
+        (s) => (s.records.balanceV2 = Math.min(s.records.balanceV2 || Infinity, b.elapsed)),
+      );
       store.complete(2);
       this.endBalance();
       audio.play('win');
       emit('dialog', {
         title: 'Op vier stevige pootjes.',
-        text: 'De overkant! Je kunt nu bij de schoorstenen. Vier kleuren wachten op je. Misschien vertellen de gevonden sporen in welke volgorde ze moeten zingen.',
+        text: 'De overkant! Je hebt de wind en de wiebelende lijn getrotseerd. Onderzoek nu de vier schoorstenen. De gekleurde voorwerpen in je dagboek vertellen in welke volgorde ze moeten klinken.',
         frame: 4,
         button: 'Op naar de schoorstenen',
       });
@@ -580,11 +662,14 @@ export class AdventureScene extends Phaser.Scene {
     this.mode = 'explore';
     this.x = this.checkpoint.x;
     this.y = this.checkpoint.y;
-    this.hero.setAngle(0);
+    this.hero.setAngle(0).setPosition(this.x, this.y);
     this.decor.setAlpha(1);
     this.fog.setAlpha(1);
     this.balanceArt.setVisible(false);
     this.fx.clear();
+    document.querySelector('.game-frame')!.classList.remove('is-balancing');
+    document.querySelector('[data-action="interact"]')!.setAttribute('aria-label', 'Onderzoeken');
+    this.configureCamera();
     emit('challenge-hud', null);
     this.refreshWorld();
   }
@@ -738,7 +823,7 @@ export class AdventureScene extends Phaser.Scene {
     this.endBoss();
     audio.play('win');
     emit('dialog', {
-      title: 'Rinus in de kraag gevat!',
+      title: 'Rinus gevangen!',
       text: '“Goed dan. Jij wint deze ronde.” Rinus overhandigt het eerste medaillon. Achter de daken ligt Het Wilde Woud. Voor nu zit je eerste avontuur erop; je voortgang blijft bewaard voor het vervolg.',
       frame: 15,
       button: 'Mijn eerste medaillon!',

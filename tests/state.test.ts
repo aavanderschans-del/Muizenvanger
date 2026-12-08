@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateSave, freshSave, store } from '../src/state.ts';
-import { activeChallenge, canStart, canRevealGift, CHALLENGES } from '../src/data.ts';
+import {
+  activeChallenge,
+  canStart,
+  canRevealGift,
+  CHALLENGES,
+  CHIMNEY_ORDER,
+  matchesClueHints,
+} from '../src/data.ts';
 
 test('een nieuw avontuur begint bij het eerste spoor', () => {
   const s = freshSave();
@@ -81,7 +88,7 @@ test('een checkpoint kan maar één keer zijn beloning geven', () => {
 
 test('opslagen overleeft een herlaadronde met clues, vaardigheden en records', () => {
   const original = freshSave();
-  original.clues = ['paw', 'cloth'];
+  original.clues = ['leaf', 'cloth'];
   original.completed = [1, 2];
   original.fish = 17;
   original.skills.doubleJump = true;
@@ -110,5 +117,31 @@ test('onbekende of dubbele clues in een save kunnen de eerste opdracht niet blok
     version: 1,
     clues: ['onbekend', 'paw', 'paw', 'feather', 'cloth'],
   });
-  assert.deepEqual(restored.clues, ['paw', 'feather', 'cloth']);
+  assert.deepEqual(restored.clues, ['leaf', 'feather', 'cloth']);
+});
+
+test('de vier voorwerpaanwijzingen laten precies één kleurvolgorde toe', () => {
+  const permutations = (items: string[]): string[][] =>
+    items.length
+      ? items.flatMap((item, i) =>
+          permutations(items.filter((_, index) => index !== i)).map((rest) => [item, ...rest]),
+        )
+      : [[]];
+  assert.deepEqual(permutations(CHIMNEY_ORDER).filter(matchesClueHints), [CHIMNEY_ORDER]);
+});
+test('oude voortgang blijft behouden bij de overstap van pootafdrukken naar vier kleurclues', () => {
+  const saved = validateSave({
+    version: 1,
+    clues: ['paw', 'feather', 'cloth'],
+    completed: [1, 2, 3, 4],
+    medallions: [1],
+    fish: 31,
+    records: { balance: 18 },
+  });
+  assert.deepEqual(saved.clues, ['leaf', 'feather', 'cloth']);
+  assert.deepEqual(saved.completed, [1, 2, 3, 4]);
+  assert.deepEqual(saved.medallions, [1]);
+  assert.equal(saved.fish, 31);
+  assert.equal(saved.records.balance, 18);
+  assert.equal(saved.clues.includes('button'), false);
 });

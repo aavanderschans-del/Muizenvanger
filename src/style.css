@@ -2241,3 +2241,92 @@ input[type='range'] {
     display: none;
   }
 }
+
+.sprite.challenge-art {
+  background-image: url('/assets/challenge-art.png');
+  background-size: 200% 200%;
+  background-position: calc(var(--sx) * 100%) calc(var(--sy) * 100%);
+}
+.clue-row {
+  border-left: 4px solid var(--clue-color, #8d9872);
+  min-height: 50px;
+}
+.clue-list {
+  gap: 8px;
+}
+.rope-weather {
+  margin-top: 6px;
+  min-height: 17px;
+  color: #788066;
+  font-size: 11px;
+}
+.rope-weather.warning {
+  color: #b2782b;
+  font-weight: 700;
+}
+.rope-weather.gust {
+  color: #c65e3c;
+  font-weight: 700;
+}
+.balance-controls {
+  margin-top: 8px;
+  font-size: 10px;
+  color: #83866f;
+}
+.touch-help {
+  display: none;
+}
+.force-touch .keyboard-help {
+  display: none;
+}
+.force-touch .touch-help {
+  display: inline;
+}
+.is-balancing .challenge-hud {
+  width: 350px;
+}
+.is-balancing .touch-actions [data-action='jump'],
+.is-balancing .touch-actions [data-action='attack'],
+.is-balancing .touch-actions [data-action='special'] {
+  visibility: hidden;
+}
+@media (max-width: 740px) {
+  .is-balancing .health-hud,
+  .is-balancing .minimap,
+  .is-balancing .area-label {
+    display: none;
+  }
+  .is-balancing .challenge-hud {
+    top: 10px;
+    width: calc(100% - 24px);
+    padding: 9px 13px;
+  }
+  .is-balancing .challenge-hud > strong {
+    font-size: 16px;
+  }
+  .is-balancing .balance-meter {
+    margin-top: 6px;
+    height: 15px;
+  }
+  .is-balancing .challenge-details {
+    margin-top: 5px;
+  }
+  .is-balancing .balance-controls {
+    margin-top: 5px;
+  }
+  .is-balancing .keyboard-help {
+    display: none;
+  }
+  .is-balancing .touch-help {
+    display: inline;
+  }
+}
+
+.force-touch .is-balancing .interact-prompt {
+  display: none;
+}
+@media (max-width: 740px) {
+  .is-balancing .interact-prompt {
+    display: none;
+  }
+}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { ensureTestServer } from './test-server.mjs';
 import { verifyRegressions } from './browser-regressions.mjs';
+import { balanceWeather, isLooseRope, BALANCE } from '../src/balance.ts';
 const output = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
 await mkdir(output, { recursive: true });
 const url = process.env.SANDER_URL || 'http://localhost:3000';
@@ -31,10 +32,7 @@ async function scene() {
       x: s.x,
       y: s.y,
       mode: s.mode,
-      balancePosition: s.balancePosition,
-      balanceVelocity: s.balanceVelocity,
-      balanceProgress: s.balanceProgress,
-      balanceTime: s.balanceTime,
+      balance: { ...s.balance },
       bossPhase: s.bossPhase,
       bossTimer: s.bossTimer,
       bossHits: s.bossHits,
@@ -76,9 +74,10 @@ try {
   await page.screenshot({ path: `${output}/sander-kat-desktop.png`, fullPage: true });
   console.log('START', await scene());
   for (const [x, y, title] of [
-    [405, 545, 'Pootafdrukken'],
-    [1110, 695, 'Een verloren veer'],
-    [1160, 345, 'Een stukje stof'],
+    [405, 545, 'Groen blad'],
+    [710, 390, 'Blauwe knoop'],
+    [1110, 695, 'Gele veer'],
+    [1160, 345, 'Rode sjaal'],
   ]) {
     await move((await scene()).x, 500);
     await move(x, 500);
@@ -91,27 +90,56 @@ try {
   assert.deepEqual((await readSave()).completed, [1]);
   await page.reload();
   await page.waitForTimeout(500);
-  assert.deepEqual((await readSave()).clues, ['paw', 'feather', 'cloth']);
+  assert.deepEqual((await readSave()).clues, ['leaf', 'button', 'feather', 'cloth']);
   console.log('SAVE RELOAD PASS');
   await move((await scene()).x, 500);
   await move(345, 500);
   await move(345, 405);
   await interact();
   await page.getByRole('button', { name: 'Op de waslijn', exact: true }).click();
-  let steering = '';
+  // Alleen W is aantoonbaar onvoldoende; de speler moet actief tegensturen.
+  await page.keyboard.down('w');
+  const failureDeadline = Date.now() + 10000;
+  while ((await scene()).balance.falls === 0 && Date.now() < failureDeadline)
+    await page.waitForTimeout(100);
+  assert.ok(
+    (await scene()).balance.falls > 0,
+    'Alleen vooruitlopen moet ook in de echte browser tot vallen leiden',
+  );
+  await page.keyboard.up('w');
+  let steering = '',
+    forward = false;
   const start = Date.now();
-  while ((await scene()).mode === 'balance' && Date.now() - start < 60000) {
-    const s = await scene();
-    const u = -s.balancePosition * 3 - s.balanceVelocity * 2;
-    const next = u > 0.06 ? 'd' : u < -0.06 ? 'a' : '';
+  while ((await scene()).mode === 'balance' && Date.now() - start < 90000) {
+    const { balance: b } = await scene();
+    const weather = balanceWeather(b.phase),
+      walking = Math.abs(b.speed) / BALANCE.walkSpeed,
+      loose = isLooseRope(b.progress) ? 1.55 : 1;
+    const steps =
+      (Math.sin((b.progress * 850) / 16) * 0.5 + Math.sin((b.progress * 850) / 9 + 0.8) * 0.16) *
+      walking;
+    const u =
+      (-b.tilt * 9 -
+        b.velocity * 3 -
+        weather.force * (0.35 + walking * 0.95) * loose -
+        steps * loose) /
+      4.5;
+    const next = u > 0.12 ? 'd' : u < -0.12 ? 'a' : '';
+    const walk = Math.abs(b.tilt) < 0.25 && weather.stage !== 'gust';
     if (next !== steering) {
       if (steering) await page.keyboard.up(steering);
       if (next) await page.keyboard.down(next);
       steering = next;
     }
-    await page.waitForTimeout(90);
+    if (walk !== forward) {
+      if (walk) await page.keyboard.down('w');
+      else await page.keyboard.up('w');
+      forward = walk;
+    }
+    await page.waitForTimeout(70);
   }
   if (steering) await page.keyboard.up(steering);
+  await page.keyboard.up('w');
   console.log('BALANCE', await scene(), (await readSave()).completed);
   await page.getByRole('heading', { name: 'Op vier stevige pootjes.', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Op naar de schoorstenen', exact: true }).click();
@@ -121,7 +149,9 @@ try {
   await page.getByRole('button', { name: 'Rood', exact: true }).click();
   await page.getByRole('button', { name: 'Groen', exact: true }).click();
   await page.getByRole('button', { name: 'Blauw', exact: true }).click();
-  assert.ok((await page.locator('#puzzle-feedback').textContent()).includes('Bijna'));
+  assert.ok(
+    (await page.locator('#puzzle-feedback').textContent()).includes('Die volgorde klopt nog niet'),
+  );
   for (const name of ['Groen', 'Blauw', 'Geel', 'Rood'])
     await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('heading', { name: 'Een verborgen doorgang!', exact: true }).waitFor();
@@ -145,7 +175,7 @@ try {
     await page.waitForTimeout(60);
   }
   console.log('BOSS PASS: drie vangmomenten, eerste medaillon.');
-  await page.getByRole('heading', { name: 'Rinus in de kraag gevat!', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Rinus gevangen!', exact: true }).waitFor();
   assert.deepEqual((await readSave()).medallions, [1]);
   await page.screenshot({ path: `${output}/sander-kat-medaillon.png`, fullPage: true });
   await page.getByRole('button', { name: 'Mijn eerste medaillon!', exact: true }).click();
@@ -191,6 +221,60 @@ try {
   await mp.getByRole('heading', { name: 'Wat zit er in je tas?', exact: true }).waitFor();
   await mp.getByRole('button', { name: 'Sluiten', exact: true }).tap();
   await mp.screenshot({ path: `${output}/sander-kat-mobile.png`, fullPage: true });
+  await mp.keyboard.press('Control+Shift+D');
+  await mp.locator('#admin-challenge').selectOption('2');
+  await mp.getByRole('button', { name: 'Start bij dit checkpoint', exact: true }).tap();
+  await mp.keyboard.down('a');
+  await mp.waitForTimeout(1950);
+  await mp.keyboard.up('a');
+  await mp.keyboard.down('w');
+  await mp.waitForTimeout(900);
+  await mp.keyboard.up('w');
+  await mp.keyboard.press('e');
+  await mp.getByRole('button', { name: 'Op de waslijn', exact: true }).tap();
+  const touch = await mobile.newCDPSession(mp),
+    ropeJoy = await mp.locator('#joystick').boundingBox();
+  const cx = ropeJoy.x + ropeJoy.width / 2,
+    cy = ropeJoy.y + ropeJoy.height / 2;
+  const ropeState = () =>
+    mp.evaluate(async () => {
+      const { game } = await import(
+        [...document.scripts].find((s) => s.src.includes('/src/main.ts')).src
+      );
+      return { ...game.scene.getScene('adventure').balance };
+    });
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: cx, y: cy }],
+  });
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: cx, y: cy - 30 }],
+  });
+  await mp.waitForTimeout(1700);
+  const moving = await ropeState();
+  assert.ok(moving.progress > 0);
+  assert.ok(moving.speed > 0);
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: cx - 22, y: cy }],
+  });
+  await mp.waitForTimeout(450);
+  const braking = await ropeState();
+  assert.ok(Math.abs(braking.speed) < moving.speed);
+  assert.ok(braking.tilt < moving.tilt);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await mp.locator('#interact-prompt').isHidden(), true);
+  assert.ok(await mp.getByRole('button', { name: 'Waslijn verlaten', exact: true }).isVisible());
+  await mp.screenshot({
+    path: `${output}/sander-kat-mobile-waslijn.png`,
+    fullPage: true,
+    animations: 'disabled',
+  });
+  await mp.getByRole('button', { name: 'Waslijn verlaten', exact: true }).tap();
+  await mp.waitForFunction(
+    () => !document.querySelector('.game-frame').classList.contains('is-balancing'),
+  );
   console.log('MOBILE PASS', pos, widths);
   await mobile.close();
   assert.equal(errors.length, 0, errors.join('\n'));

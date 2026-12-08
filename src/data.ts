@@ -61,7 +61,7 @@ export const CHALLENGES = [
   {
     id: 1,
     name: 'Het spoor van de dieven',
-    goal: 'Vind de drie achtergelaten sporen.',
+    goal: 'Vind de vier gekleurde aanwijzingen.',
     requires: [],
     reward: 'Opsporingsdagboek',
     kind: 'verkennen',
@@ -121,33 +121,56 @@ export const CHALLENGES = [
   })),
 ];
 
+export const CLUE_COLORS = {
+  green: '#6f8f45',
+  blue: '#4c86b8',
+  yellow: '#d8a53d',
+  red: '#bd5d48',
+} as const;
 export const CLUES = [
   {
-    id: 'paw',
-    name: 'Pootafdrukken',
-    frame: 12,
+    id: 'leaf',
+    name: 'Groen blad',
+    color: 'green',
+    sheet: 'challengeArt',
+    frame: 0,
     x: 405,
     y: 545,
-    text: 'Piepkleine pootafdrukken. Op een dakpan staat gekrast: “Het blad gaat voorop.”',
-    note: 'Schoorstenen: het blad gaat voorop.',
+    text: 'Een groen blad met een kaartje van Rinus: “Mijn kleur staat aan een uiteinde: helemaal vooraan óf helemaal achteraan.” Het lijkt erop dat hij een kleurpuzzel heeft achtergelaten.',
+    note: 'Groen blad: groen staat helemaal vooraan of helemaal achteraan.',
+  },
+  {
+    id: 'button',
+    name: 'Blauwe knoop',
+    color: 'blue',
+    sheet: 'challengeArt',
+    frame: 1,
+    x: 710,
+    y: 390,
+    text: 'Een blauwe knoop met een los draadje. Op de achterkant staat: “Mijn kleur komt direct vóór de kleur van de gele veer.” De knoop hoort duidelijk bij dezelfde puzzel.',
+    note: 'Blauwe knoop: blauw komt direct vóór geel.',
   },
   {
     id: 'feather',
-    name: 'Een verloren veer',
+    name: 'Gele veer',
+    color: 'yellow',
+    sheet: 'sprites',
     frame: 13,
     x: 1110,
     y: 695,
-    text: 'Een gouden veer met een briefje: “De lucht volgt het blad. De zon volgt de lucht.” Wat een keurige dieven.',
-    note: 'Na het blad komt de lucht, daarna de zon.',
+    text: 'Om de gele veer zit een papieren bandje: “Tussen mijn kleur en de kleur van het groene blad staat precies één andere kleur.” Sander bewaart de veer en de aanwijzing.',
+    note: 'Gele veer: tussen geel en groen staat precies één andere kleur.',
   },
   {
     id: 'cloth',
-    name: 'Een stukje stof',
+    name: 'Rode sjaal',
+    color: 'red',
+    sheet: 'sprites',
     frame: 11,
     x: 1160,
     y: 345,
-    text: 'Rode stof van Rinus’ sjaal! Op de achterkant: “Als de avond valt, sluit de rij.”',
-    note: 'De rode avond sluit de rij.',
+    text: 'De rode sjaal van Rinus! Op het ingenaaide label staat: “Mijn kleur sluit de rij af.” Met alle vier de aanwijzingen moet de volgorde te vinden zijn.',
+    note: 'Rode sjaal: rood komt als laatste.',
   },
 ] as const;
 
@@ -160,11 +183,29 @@ export const SKILLS: Record<Skill, string> = {
 };
 export const CHIMNEY_ORDER = ['green', 'blue', 'yellow', 'red'];
 export const CHIMNEYS = [
-  { id: 'green', name: 'Groen', frame: 18, color: '#647a40', symbol: 'Blad' },
-  { id: 'blue', name: 'Blauw', frame: 19, color: '#5d8fa1', symbol: 'Lucht' },
-  { id: 'yellow', name: 'Geel', frame: 20, color: '#d8a53d', symbol: 'Zon' },
-  { id: 'red', name: 'Rood', frame: 21, color: '#bd5d48', symbol: 'Avond' },
+  { id: 'green', name: 'Groen', frame: 18, color: CLUE_COLORS.green, symbol: 'Blad' },
+  { id: 'blue', name: 'Blauw', frame: 19, color: CLUE_COLORS.blue, symbol: 'Knoop' },
+  { id: 'yellow', name: 'Geel', frame: 20, color: CLUE_COLORS.yellow, symbol: 'Veer' },
+  { id: 'red', name: 'Rood', frame: 21, color: CLUE_COLORS.red, symbol: 'Sjaal' },
 ];
+
+export function matchesClueHints(order: string[]) {
+  if (
+    order.length !== 4 ||
+    new Set(order).size !== 4 ||
+    !CHIMNEY_ORDER.every((color) => order.includes(color))
+  )
+    return false;
+  const green = order.indexOf('green'),
+    blue = order.indexOf('blue'),
+    yellow = order.indexOf('yellow');
+  return (
+    (green === 0 || green === 3) &&
+    blue + 1 === yellow &&
+    Math.abs(yellow - green) === 2 &&
+    order.indexOf('red') === 3
+  );
+}
 
 export function activeChallenge(completed: number[]) {
   return CHALLENGES.slice(0, 4).find((c) => !completed.includes(c.id));

@@ -49,12 +49,14 @@ try {
   await page.waitForTimeout(1400);
   await page.keyboard.up('a');
   await page.keyboard.press('e');
-  await page.getByRole('heading', { name: 'Pootafdrukken', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Groen blad', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Verder op pad', exact: false }).click();
   await page.reload();
   await page.locator('#loading.loaded').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Dagboek', exact: true }).click();
-  await page.getByText('Schoorstenen: het blad gaat voorop.', { exact: true }).waitFor();
+  await page
+    .getByText('Groen blad: groen staat helemaal vooraan of helemaal achteraan.', { exact: true })
+    .waitFor();
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
   await page.screenshot({
     path: `${output}/sander-kat-standalone.png`,
