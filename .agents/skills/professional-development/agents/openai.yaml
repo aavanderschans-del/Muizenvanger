@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Professional Development'
+  short_description: 'Proportionele ontwikkeling, review en echte kwaliteitscontrole'
+  default_prompt: 'Gebruik $professional-development voor deze ontwikkelopdracht: behoud werkende functionaliteit, volg AGENTS.md en verifieer proportioneel met echte tests.'

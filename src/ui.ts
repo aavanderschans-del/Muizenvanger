@@ -1,4 +1,13 @@
-import { CHAPTERS, CHALLENGES, CLUES, CHIMNEYS, SKILLS, activeChallenge, type Skill } from './data';
+import {
+  CHAPTERS,
+  CHALLENGES,
+  CLUES,
+  CHIMNEYS,
+  CHIMNEY_ORDER,
+  SKILLS,
+  activeChallenge,
+  type Skill,
+} from './data';
 import { store, events, emit } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
@@ -27,7 +36,7 @@ export class GameUI {
       <header class="site-header">
         <a class="brand" href="/" aria-label="Sander Kat, startpagina">${icon('paw')}<span>Sander Kat</span></a>
         <p class="game-subtitle">De Grote Muizenjacht</p>
-        <nav aria-label="Spelmenu"><button class="nav-button" data-open="journal">${icon('book')}<span>Dagboek</span></button><button class="nav-button" data-open="map">${icon('map')}<span>Kaart</span></button><button class="icon-button" data-open="settings" aria-label="Instellingen">${icon('settings')}</button></nav>
+        <nav aria-label="Spelmenu"><button class="nav-button" data-open="journal" aria-label="Dagboek">${icon('book')}<span>Dagboek</span></button><button class="nav-button" data-open="map" aria-label="Kaart">${icon('map')}<span>Kaart</span></button><button class="icon-button" data-open="settings" aria-label="Instellingen">${icon('settings')}</button></nav>
       </header>
       <main class="game-layout">
         <section class="game-frame" aria-label="Speelveld van Het Dakendorp">
@@ -61,7 +70,7 @@ export class GameUI {
     document.querySelector('#fullscreen-button')!.addEventListener('click', async () => {
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.querySelector('.game-frame')!.requestFullscreen();
+        else await document.documentElement.requestFullscreen();
       } catch {
         this.toast('Volledig scherm is niet beschikbaar in deze browser.');
       }
@@ -134,7 +143,7 @@ export class GameUI {
     hearts.setAttribute('aria-label', `${s.health} van 3 levens`);
     document.querySelector('#fish')!.textContent = String(s.fish);
     document.querySelector('#mission-content')!.innerHTML = `
-      <div class="chapter-title"><span class="chapter-icon">${icon('location')}</span><h1>Het Dakendorp</h1></div><div class="chapter-meta"><span>Hoofdstuk 1 van 6</span><span class="sun-mark" aria-hidden="true">☀</span></div>
+      <div class="chapter-title"><span class="chapter-icon">${icon('location')}</span><h1>Het Dakendorp</h1></div><div class="chapter-meta"><span>Hoofdstuk 1 van 6</span><span class="sun-mark" aria-hidden="true">${icon('sun')}</span></div>
       <div class="panel-rule"></div>
       <section class="objective"><div class="objective-title">${icon(n === 4 ? 'check' : 'target')}<h2>${current?.name || 'Rinus is ingerekend!'}</h2></div><p>${current?.goal || 'Het eerste medaillon is van jou. Een prachtig begin van de jacht.'}</p></section>
       <div class="clue-list">${n === 0 ? CLUES.map((c) => `<div class="clue-row ${s.clues.includes(c.id) ? 'found' : ''}">${sprite(c.frame)}<span>${c.name}</span><span class="check-box">${s.clues.includes(c.id) ? icon('check') : ''}</span></div>`).join('') : `<div class="mission-illustration">${sprite(n === 4 ? 15 : n === 3 ? 6 : n === 2 ? 18 : 13)}</div><p class="mission-tip">${n === 1 ? 'Bij de waslijn begint je volgende proef. Loop naar de vlag en druk op E.' : n === 2 ? 'De sporen in je dagboek vertellen meer dan je denkt. Onderzoek de schoorstenen.' : n === 3 ? 'Zoek de rode sjaal. Let op de schaduw vóór Rinus springt.' : 'Je voortgang is veilig opgeslagen. Het Wilde Woud volgt in de volgende bouwfase.'}</p>`}</div>
@@ -245,7 +254,15 @@ export class GameUI {
       body = `<div class="wanted-list">${CHAPTERS.map((c, i) => `<article>${sprite(i === 0 && s.medallions.includes(1) ? 8 : i === 2 ? 9 : 6)}<div><h3>${c.mouse}</h3><p>${c.name}</p><small>${s.medallions.includes(i + 1) ? 'In de kraag gevat' : i === 0 ? 'Nog op vrije voeten' : 'In een volgend hoofdstuk'}</small></div>${s.medallions.includes(i + 1) ? icon('check') : ''}</article>`).join('')}</div>`;
     if (tab === 'records')
       body = `<div class="record-list"><div><span>Speeltijd</span><strong>${Math.floor(s.playSeconds / 60)} min</strong></div><div><span>Waslijnrecord</span><strong>${s.records.balance ? `${s.records.balance.toFixed(1)} s` : 'Nog geen poging'}</strong></div><div><span>Rinus gevangen in</span><strong>${s.records.rinus ? `${s.records.rinus.toFixed(1)} s` : 'Nog op vrije voeten'}</strong></div><div><span>Voltooide uitdagingen</span><strong>${s.completed.length} / 24</strong></div><div><span>Ontdekte daken</span><strong>${Math.min(100, Math.round((s.explored.length / 180) * 100))}%</strong></div></div>`;
-    this.shell('journal', 'Het opsporingsdagboek', tabs + body, true);
+    this.shell(
+      'journal',
+      'Het opsporingsdagboek',
+      tabs +
+        body +
+        `<div class="modal-actions"><button class="secondary" id="journal-inventory">${icon('bag')} Open je inventaris</button></div>`,
+      true,
+    );
+    document.querySelector('#journal-inventory')!.addEventListener('click', () => this.inventory());
     document
       .querySelectorAll<HTMLButtonElement>('[data-tab]')
       .forEach((b) => (b.onclick = () => this.journal(b.dataset.tab)));
@@ -352,7 +369,7 @@ export class GameUI {
           audio.tone(60 + CHIMNEYS.findIndex((c) => c.id === b.dataset.chimney) * 4, 0.3);
           redraw();
           if (sequence.length === 4) {
-            if (sequence.join() === 'green,blue,yellow,red') {
+            if (sequence.join() === CHIMNEY_ORDER.join()) {
               store.complete(3);
               audio.play('win');
               this.dialog({

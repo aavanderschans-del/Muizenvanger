@@ -1,3 +1,17 @@
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('/assets/fonts/dm-sans-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/assets/fonts/fraunces-latin.woff2') format('woff2');
+}
 :root {
   font-family: 'DM Sans', system-ui, sans-serif;
   color: #2e3b29;
@@ -1408,15 +1422,6 @@ input[type='range'] {
 }
 .force-touch .interact-prompt {
   bottom: 160px;
-}
-.game-frame:fullscreen {
-  aspect-ratio: auto;
-  background: #243724;
-  border-radius: 0;
-}
-.game-frame:fullscreen #game {
-  height: 100%;
-  width: 100%;
 }
 .reduced-motion * {
   animation: none !important;

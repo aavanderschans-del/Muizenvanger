@@ -89,3 +89,26 @@ test('opslagen overleeft een herlaadronde met clues, vaardigheden en records', (
   const restored = validateSave(JSON.parse(JSON.stringify(original)));
   assert.deepEqual(restored, original);
 });
+
+test('geblokkeerde opslag onderbreekt de spelvoortgang niet', () => {
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      setItem: () => {
+        throw new Error('opslag geblokkeerd');
+      },
+    },
+  });
+  store.data = freshSave();
+  assert.doesNotThrow(() => store.complete(1));
+  assert.equal(store.storageOk, false);
+  assert.deepEqual(store.data.completed, [1]);
+});
+
+test('onbekende of dubbele clues in een save kunnen de eerste opdracht niet blokkeren', () => {
+  const restored = validateSave({
+    version: 1,
+    clues: ['onbekend', 'paw', 'paw', 'feather', 'cloth'],
+  });
+  assert.deepEqual(restored.clues, ['paw', 'feather', 'cloth']);
+});

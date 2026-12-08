@@ -1,13 +1,22 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { ensureTestServer } from './test-server.mjs';
+import { verifyRegressions } from './browser-regressions.mjs';
 const output = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-  headless: true,
-  args: ['--no-sandbox'],
-});
+const url = process.env.SANDER_URL || 'http://localhost:3000';
+const stopServer = await ensureTestServer(url);
+const browser = await chromium
+  .launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    headless: true,
+    args: process.env.CI ? ['--no-sandbox'] : [],
+  })
+  .catch(async (error) => {
+    await stopServer();
+    throw error;
+  });
 const context = await browser.newContext({ viewport: { width: 1536, height: 1024 } });
 const page = await context.newPage();
 const errors = [];
@@ -60,7 +69,9 @@ async function interact() {
 }
 try {
   await page.goto(process.env.SANDER_URL || 'http://localhost:3000');
+  assert.equal(await page.title(), 'Sander Kat · De Grote Muizenjacht');
   await page.getByRole('button', { name: 'Begin de jacht', exact: true }).click();
+  assert.equal(await page.locator('vite-error-overlay').count(), 0);
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/sander-kat-desktop.png`, fullPage: true });
   console.log('START', await scene());
@@ -143,6 +154,7 @@ try {
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log('DESKTOP GAMEPLAY PASS');
+  await verifyRegressions(page);
   const mobile = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -174,10 +186,16 @@ try {
   });
   assert.ok(pos > 755, 'joystick moves the cat');
   await mp.getByRole('button', { name: 'Springen', exact: true }).tap();
+  await mp.getByRole('button', { name: 'Dagboek', exact: true }).tap();
+  await mp.getByRole('button', { name: 'Open je inventaris', exact: true }).tap();
+  await mp.getByRole('heading', { name: 'Wat zit er in je tas?', exact: true }).waitFor();
+  await mp.getByRole('button', { name: 'Sluiten', exact: true }).tap();
   await mp.screenshot({ path: `${output}/sander-kat-mobile.png`, fullPage: true });
   console.log('MOBILE PASS', pos, widths);
   await mobile.close();
+  assert.equal(errors.length, 0, errors.join('\n'));
   console.log('ALL CHECKS PASS', errors);
 } finally {
   await browser.close();
+  await stopServer();
 }

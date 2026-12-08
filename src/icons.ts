@@ -20,6 +20,7 @@ const paths: Record<string, string> = {
   sparkle: '<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>',
   flag: '<path d="M5 22V3m0 1c6-6 8 5 15 0v11c-7 5-9-6-15 0"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/>',
   heart:
     '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
   paw: '<ellipse cx="5" cy="8" rx="2.3" ry="3.4" transform="rotate(-20 5 8)"/><ellipse cx="10" cy="4" rx="2.3" ry="3.4"/><ellipse cx="16" cy="5" rx="2.3" ry="3.4" transform="rotate(15 16 5)"/><ellipse cx="21" cy="10" rx="2.2" ry="3" transform="rotate(25 21 10)"/><path d="M6 16c3-6 7-9 11-2 4 6 2 9-3 7-6-2-8 3-10-1-.5-1.5 1-3 2-4Z"/>',

@@ -1,4 +1,4 @@
-import { CONFIG, type Skill } from './data.ts';
+import { CLUES, CONFIG, type Skill } from './data.ts';
 
 export interface SaveState {
   version: 1;
@@ -64,7 +64,7 @@ export function validateSave(raw: unknown): SaveState {
   d.medallions = ids(s.medallions, 1, 6);
   d.collectedFish = ids(s.collectedFish, 0, 1000);
   d.clues = Array.isArray(s.clues)
-    ? [...new Set(s.clues.filter((c) => typeof c === 'string').slice(0, 100))]
+    ? [...new Set(s.clues.filter((c) => CLUES.some((known) => known.id === c)))]
     : [];
   d.explored = Array.isArray(s.explored)
     ? s.explored.filter((c) => typeof c === 'string' && /^\d{1,2},\d{1,2}$/.test(c)).slice(0, 2000)

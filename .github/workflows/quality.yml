@@ -1,0 +1,32 @@
+name: Kwaliteitscontroles
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CHROMIUM_PATH: /usr/bin/google-chrome
+      SANDER_SCREENSHOTS: ${{ runner.temp }}/sander-kat-qa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run quality
+      - name: Bewaar testbeelden
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sander-kat-qa
+          path: ${{ runner.temp }}/sander-kat-qa
+          if-no-files-found: ignore
+          retention-days: 7

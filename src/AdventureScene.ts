@@ -51,7 +51,6 @@ export class AdventureScene extends Phaser.Scene {
   lastMap = 0;
   lastSave = 0;
   lastPrompt = '';
-  lastFrame = 0;
   worldBindings: { name: string; fn: EventListener }[] = [];
   constructor() {
     super('adventure');
@@ -62,6 +61,8 @@ export class AdventureScene extends Phaser.Scene {
     this.load.spritesheet('props', '/assets/props.png', { frameWidth: 512, frameHeight: 512 });
   }
   create() {
+    emit('challenge-hud', null);
+    emit('prompt', '');
     this.x = store.data.checkpoint.x;
     this.y = store.data.checkpoint.y;
     this.checkpoint = { ...store.data.checkpoint };
@@ -162,6 +163,7 @@ export class AdventureScene extends Phaser.Scene {
     return l;
   }
   refreshWorld() {
+    this.tweens.killTweensOf(this.decor.getAll());
     this.decor.removeAll(true);
     this.targets = [];
     this.obstacles = [];
@@ -370,7 +372,7 @@ export class AdventureScene extends Phaser.Scene {
         }
       });
       audio.play('item');
-      const all = store.data.clues.length === 3;
+      const all = CLUES.every((clue) => store.data.clues.includes(clue.id));
       if (all) store.complete(1);
       this.refreshWorld();
       emit('dialog', {

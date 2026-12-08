@@ -19,7 +19,9 @@ npm run build    # TypeScript-controle en productiebundel in dist/
 npm run preview  # serveer de productiebundel op poort 3000
 ```
 
-Met een draaiende ontwikkelserver controleert `npm run test:gameplay` het volledige eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. De test gebruikt een geïnstalleerde Chromium-browser (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode.
+Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de volledige browserroute. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. De test hergebruikt de juiste ontwikkelserver of start en stopt een eigen lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
+
+De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill](docs/professional-development.md) leggen de werkwijze vast. De skill is projectlokaal geplaatst; een globale gebruikersinstallatie was niet mogelijk in de alleen-lezen gebruikersmap van deze Cloudomgeving.
 
 Stop de ontwikkelserver voordat je `npm run preview` start. Om de game te publiceren kun je de inhoud van `dist/` aanbieden met iedere statische webhost. Serveer vanaf de hoofdroute `/`. Een `file://`-URL wordt door moderne modulebrowsers niet ondersteund; de speler hoeft niets te installeren, maar de bestanden moeten via HTTP(S) worden aangeboden.
 
@@ -48,7 +50,7 @@ De openingsvertelling, vissen, minimap, mist op de kaart, grotere wereldkaart, i
 | M               | Kaart                                                                 |
 | Esc             | Pauze / menu sluiten                                                  |
 
-Op kleine schermen staan een virtuele joystick en actieknoppen in beeld. Met het pijltje rechts sprint je zolang je de knop vasthoudt. De joystick stuurt ook de evenwichtsmeter. In de instellingen kun je aanraakbesturing ook op desktop tonen. De hulpstand vergroot de balanstolerantie en de reactietijd bij Rinus. Wisselen van tabblad pauzeert de game automatisch.
+Op kleine schermen staan een virtuele joystick en actieknoppen in beeld. Met het pijltje rechts sprint je zolang je de knop vasthoudt. De joystick stuurt ook de evenwichtsmeter. Via **Dagboek → Open je inventaris** kun je ook zonder toetsenbord bij je tas en de hints. In de instellingen kun je aanraakbesturing ook op desktop tonen. De hulpstand vergroot de balanstolerantie en de reactietijd bij Rinus. Wisselen van tabblad pauzeert de game automatisch.
 
 ## Opslaan
 
@@ -93,7 +95,7 @@ docs/visual-concept.png
 docs/roadmap.md
 ```
 
-De zichtbare wereld en personages gebruiken gegenereerde illustraties; tekst, interface, collisiongeometrie, kaarten en spelstatus blijven code. De referentiefoto zelf is niet opgenomen in de game. Fraunces en DM Sans worden optioneel van Google Fonts geladen, met lokale serif-/systeemfallbacks. De basisgame werkt ook zonder die fontaanvraag.
+De zichtbare wereld en personages gebruiken gegenereerde illustraties; tekst, interface, collisiongeometrie, kaarten en spelstatus blijven code. De referentiefoto zelf is niet opgenomen in de game. Fraunces en DM Sans worden lokaal als compacte WOFF2-bestanden meegeleverd, inclusief hun OFL-licenties. De game doet geen externe fontaanvragen; lokale serif-/systeemfallbacks blijven beschikbaar.
 
 ## Bekende beperkingen / volgende bouwfasen
 
