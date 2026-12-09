@@ -28,6 +28,9 @@ import {
   matchesPuzzle,
 } from './puzzles';
 
+import { INTERLUDES, isInterludeId, type InterludeId } from './interludes';
+import { openInterludePuzzle, resetInterludePuzzleSessions } from './interlude-puzzle-ui';
+
 interface Dialog {
   title: string;
   text: string;
@@ -40,6 +43,7 @@ export class GameUI {
   modal: string | null = null;
   modalCleanup?: () => void;
   activeId = 1;
+  interludeId: InterludeId | null = null;
   roofTrial: number | null = null;
   dialogAfter?: () => void;
   previousFocus?: HTMLElement;
@@ -103,6 +107,18 @@ export class GameUI {
     events.addEventListener('campaign-active', (e) => {
       this.activeId = (e as CustomEvent<number>).detail;
       this.render();
+    });
+    events.addEventListener('interlude-active', (e) => {
+      this.interludeId = (e as CustomEvent<InterludeId | null>).detail;
+      this.render();
+    });
+    events.addEventListener('open-interlude-puzzle', (e) => {
+      const id = (e as CustomEvent).detail;
+      if (isInterludeId(id)) this.interludePuzzle(id);
+    });
+    store.addEventListener('reset', () => {
+      this.interludeId = null;
+      resetInterludePuzzleSessions();
     });
     events.addEventListener('open', (e) => this.open((e as CustomEvent).detail));
     events.addEventListener('close', () => this.close());
@@ -174,8 +190,16 @@ export class GameUI {
     if (s.chapter === 0) this.activeId = this.roofTrial ?? Math.min(4, current?.id || 4);
     const chapter = CHAPTERS[s.chapter],
       chapterChallenges = CHALLENGES.filter((c) => challengeChapter(c.id) === s.chapter),
-      done = chapterChallenges.filter((c) => s.completed.includes(c.id)).length,
-      selected = CHALLENGES[this.activeId - 1] || current;
+      extras = INTERLUDES.filter((item) => item.chapter === s.chapter),
+      total = chapterChallenges.length + extras.length,
+      done =
+        chapterChallenges.filter((c) => s.completed.includes(c.id)).length +
+        extras.filter((item) => s.interludes.completed.includes(item.id)).length,
+      extra = INTERLUDES.find((item) => item.id === this.interludeId),
+      selected = extra || CHALLENGES[this.activeId - 1] || current,
+      selectedDone = extra
+        ? s.interludes.completed.includes(extra.id)
+        : s.completed.includes((selected?.id || 0) as number);
     document.querySelector('.area-label strong')!.textContent = chapter.name;
     document.querySelector('.area-label span')!.textContent =
       selected?.goal || 'Alle sporen leiden naar het cadeau.';
@@ -183,13 +207,25 @@ export class GameUI {
     document.querySelector('#mission-content')!.innerHTML = `
       <div class="chapter-title"><span class="chapter-icon">${icon('location')}</span><h1>${chapter.name}</h1></div><div class="chapter-meta"><span>Hoofdstuk ${s.chapter + 1} van 6</span><span class="sun-mark" aria-hidden="true">${icon('sun')}</span></div>
       <div class="panel-rule"></div>
-      <section class="objective"><div class="objective-title">${icon(s.completed.includes(selected?.id || 0) ? 'check' : 'target')}<h2>${selected?.name || 'Het cadeau is terecht!'}</h2></div><p>${selected?.goal || 'Leg je medaillons in de toren om het laatste geheim te onthullen.'}</p></section>
-      <div class="clue-list">${s.chapter === 0 && n === 0 ? CLUES.map((c) => `<div class="clue-row ${s.clues.includes(c.id) ? 'found' : ''}" style="--clue-color:${CLUE_COLORS[c.color]}">${sprite(c.frame, '', c.sheet)}<span>${c.name}</span><span class="check-box">${s.clues.includes(c.id) ? icon('check') : ''}</span></div>`).join('') : `<div class="mission-illustration">${sprite(done === chapterChallenges.length ? 15 : s.chapter === 0 && n === 3 ? 6 : 1)}</div><p class="mission-tip">${s.chapter === 0 && n === 1 ? 'Loop vooruit en stuur tegelijk bij. Rem af voor windstoten, maar bereik elke vlag op tijd.' : s.chapter === 0 && n === 2 ? 'Combineer de vier briefjes in je dagboek. Onderzoek de schoorstenen.' : s.chapter === 0 && n === 3 ? 'Wijk uit voor de rode baan. Achtervolg Rinus na zijn sprint: het vangmoment is kort.' : s.chapter === 0 && n === 4 ? 'Het Wilde Woud is open. Reis verder via de oostelijke brug of kies proef 5 op de kaart.' : 'Bestudeer het patroon. Gebruik de kaart om oude proeven opnieuw te spelen.'}</p>`}</div>
-      <div class="chapter-progress"><h3>Hoofdstukvoortgang</h3><div class="progress-track">${chapterChallenges.map((c) => `<button aria-label="Uitdaging ${c.id}: ${c.name}${s.completed.includes(c.id) ? ', voltooid' : ''}" data-challenge-info="${c.id}" class="progress-step ${s.completed.includes(c.id) ? 'done' : this.activeId === c.id ? 'current' : ''}">${s.completed.includes(c.id) ? icon('check') : c.id}</button>`).join('')}</div><span>${done} van ${chapterChallenges.length} uitdagingen voltooid</span></div>
+      <section class="objective"><div class="objective-title">${icon(selectedDone ? 'check' : 'target')}<h2>${selected?.name || 'Het cadeau is terecht!'}</h2></div><p>${selected?.goal || 'Leg je medaillons in de toren om het laatste geheim te onthullen.'}</p></section>
+      <div class="clue-list">${s.chapter === 0 && n === 0 ? CLUES.map((c) => `<div class="clue-row ${s.clues.includes(c.id) ? 'found' : ''}" style="--clue-color:${CLUE_COLORS[c.color]}">${sprite(c.frame, '', c.sheet)}<span>${c.name}</span><span class="check-box">${s.clues.includes(c.id) ? icon('check') : ''}</span></div>`).join('') : `<div class="mission-illustration">${sprite(done === total ? 15 : s.chapter === 0 && n === 3 ? 6 : 1)}</div><p class="mission-tip">${s.chapter === 0 && n === 1 ? 'Loop vooruit en stuur tegelijk bij. Rem af voor windstoten, maar bereik elke vlag op tijd.' : s.chapter === 0 && n === 2 ? 'Combineer de vier briefjes in je dagboek. Onderzoek de schoorstenen.' : s.chapter === 0 && n === 3 ? 'Wijk uit voor de rode baan. Achtervolg Rinus na zijn sprint: het vangmoment is kort.' : s.chapter === 0 && n === 4 ? 'Het Wilde Woud is open. Reis verder via de oostelijke brug of kies proef 5 op de kaart.' : 'Bestudeer het patroon. Gebruik de kaart om oude proeven opnieuw te spelen.'}</p>`}</div>
+      <div class="chapter-progress"><h3>Hoofdstukvoortgang</h3><div class="progress-track">${chapterChallenges.map((c) => `<button aria-label="Uitdaging ${c.id}: ${c.name}${s.completed.includes(c.id) ? ', voltooid' : ''}" data-challenge-info="${c.id}" class="progress-step ${s.completed.includes(c.id) ? 'done' : this.activeId === c.id ? 'current' : ''}">${s.completed.includes(c.id) ? icon('check') : c.id}</button>`).join('')}</div><span>${done} van ${total} uitdagingen voltooid</span></div>
+      ${extras.map((item) => `<button class="journal-link extra-trial ${this.interludeId === item.id ? 'selected' : ''}" data-interlude="${item.id}" ${!s.completed.includes(item.before - 1) ? 'disabled' : ''}>${icon(s.interludes.completed.includes(item.id) ? 'check' : 'sparkle')} Extra: ${item.name}</button>`).join('')}
       <button class="journal-link" data-journal>${icon('book')} Bekijk je dagboek ${icon('arrow')}</button>
-      ${[7, 11, 15, 17, 21].includes(this.activeId) ? '<button class="journal-link" data-trial>Open deze puzzel</button>' : ''}<button class="journal-link" data-aid>${sprite(14)} Hints & hulp · ${s.fish} visjes</button>`;
+      ${(extra ? extra.id !== 'crane' : [7, 11, 15, 17, 21].includes(this.activeId)) ? '<button class="journal-link" data-trial>Open deze puzzel</button>' : ''}<button class="journal-link" data-aid>${sprite(14)} Hints & hulp · ${s.fish} visjes</button>`;
     document.querySelector('[data-journal]')!.addEventListener('click', () => this.open('journal'));
-    document.querySelector('[data-trial]')?.addEventListener('click', () => this.trialPuzzle());
+    document
+      .querySelector('[data-trial]')
+      ?.addEventListener('click', () =>
+        extra ? this.interludePuzzle(extra.id) : this.trialPuzzle(),
+      );
+    document.querySelectorAll<HTMLButtonElement>('[data-interlude]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.close();
+          emit('start-interlude', b.dataset.interlude);
+        }),
+    );
     document.querySelector('[data-aid]')!.addEventListener('click', () => this.inventory());
     document.querySelectorAll<HTMLButtonElement>('[data-challenge-info]').forEach(
       (b) =>
@@ -308,7 +344,7 @@ export class GameUI {
     if (tab === 'wanted')
       body = `<div class="wanted-list">${CHAPTERS.map((c, i) => `<article>${sprite(i === 0 && s.medallions.includes(1) ? 8 : i === 2 ? 9 : 6)}<div><h3>${c.mouse}</h3><p>${c.name}</p><small>${s.medallions.includes(i + 1) ? 'Gevangen' : chapterUnlocked(i, s.completed) ? 'Nog op vrije voeten' : 'Gebied nog afgesloten'}</small></div>${s.medallions.includes(i + 1) ? icon('check') : ''}</article>`).join('')}</div>`;
     if (tab === 'records')
-      body = `<div class="record-list"><div><span>Speeltijd</span><strong>${Math.floor(s.playSeconds / 60)} min</strong></div><div><span>Waslijnrecord</span><strong>${s.records.balanceV2 ? `${s.records.balanceV2.toFixed(1)} s` : 'Nog geen poging'}</strong></div><div><span>Rinus gevangen in</span><strong>${s.records.rinus ? `${s.records.rinus.toFixed(1)} s` : 'Nog op vrije voeten'}</strong></div><div><span>Voltooide uitdagingen</span><strong>${s.completed.length} / 24</strong></div><div><span>Ontdekte daken</span><strong>${Math.min(100, Math.round((s.explored.length / 180) * 100))}%</strong></div></div>`;
+      body = `<div class="record-list"><div><span>Speeltijd</span><strong>${Math.floor(s.playSeconds / 60)} min</strong></div><div><span>Waslijnrecord</span><strong>${s.records.balanceV2 ? `${s.records.balanceV2.toFixed(1)} s` : 'Nog geen poging'}</strong></div><div><span>Rinus gevangen in</span><strong>${s.records.rinus ? `${s.records.rinus.toFixed(1)} s` : 'Nog op vrije voeten'}</strong></div><div><span>Voltooide uitdagingen</span><strong>${s.completed.length + s.interludes.completed.length} / 28</strong></div><div><span>Ontdekte daken</span><strong>${Math.min(100, Math.round((s.explored.length / 180) * 100))}%</strong></div></div>`;
     this.shell(
       'journal',
       'Het opsporingsdagboek',
@@ -324,19 +360,23 @@ export class GameUI {
   }
   inventory() {
     const s = store.data,
-      c = CHALLENGES[this.activeId - 1] || activeChallenge(s.completed) || CHALLENGES[23];
-    const helped = s.assistance.includes(c.id),
-      hinted = s.hints.includes(c.id);
+      main = CHALLENGES[this.activeId - 1] || activeChallenge(s.completed) || CHALLENGES[23],
+      extra = INTERLUDES.find((item) => item.id === this.interludeId),
+      c = extra || main;
+    const helped = extra
+        ? s.interludes.assistance.includes(extra.id)
+        : s.assistance.includes(main.id),
+      hinted = extra ? s.interludes.hints.includes(extra.id) : s.hints.includes(main.id);
     this.shell(
       'inventory',
       'Wat zit er in je tas?',
       `
-      <div class="inventory-summary"><div>${sprite(14)}<strong>${s.fish}</strong><span>visjes</span></div><div>${sprite(15)}<strong>${s.medallions.length} / 6</strong><span>medaillons</span></div><div>${sprite(17)}<strong>${s.completed.length} / 24</strong><span>proeven</span></div></div>
-      <p>Visjes zijn schaars: één per nieuwe proef, één extra per gevangen hoofdbaas en twee te vinden per gebied. Opnieuw spelen geeft geen nieuwe beloning. Elke overgebleven vis is aan het einde <strong>100 punten</strong> waard. Je huidige mogelijke eindscore: <strong>${finalScore(s)}</strong>.</p>
-      <h3>${c.id}. ${c.name}</h3>${helped && c.id === 1 ? '<p class="aid-note">Groen blad: links op het plein. Blauwe knoop: bij de middelste schoorstenen bovenaan. Gele veer: rechtsonder. Rode sjaal: rechtsboven bij de gevel.</p>' : ''}
+      <div class="inventory-summary"><div>${sprite(14)}<strong>${s.fish}</strong><span>visjes</span></div><div>${sprite(15)}<strong>${s.medallions.length} / 6</strong><span>medaillons</span></div><div>${sprite(17)}<strong>${s.completed.length + s.interludes.completed.length} / 28</strong><span>proeven</span></div></div>
+      <p>Visjes zijn schaars: één per nieuwe proef, één extra per gevangen hoofdbaas en twee te vinden per gebied. Met de vier extra proeven zijn er maximaal 46 visjes te verdienen. Opnieuw spelen geeft geen nieuwe beloning. Elke overgebleven vis is aan het einde <strong>100 punten</strong> waard. Je huidige mogelijke eindscore: <strong>${finalScore(s)}</strong>.</p>
+      <h3>${extra ? 'Extra proef' : c.id}. ${c.name}</h3>${helped && c.id === 1 ? '<p class="aid-note">Groen blad: links op het plein. Blauwe knoop: bij de middelste schoorstenen bovenaan. Gele veer: rechtsonder. Rode sjaal: rechtsboven bij de gevel.</p>' : ''}
       <div class="hint-shop"><div><h3>Een aanwijzing</h3><p>${hinted ? 'Je hebt deze hint al gekocht. Opnieuw lezen is gratis.' : `Een hint kost ${HINT_COST} visjes.`}</p></div><button id="buy-hint" class="secondary" ${!hinted && s.fish < HINT_COST ? 'disabled' : ''}>${hinted ? 'Lees hint' : `${HINT_COST} visjes · Hint`}</button></div>
       <div class="hint-shop"><div><h3>Hulp bij deze proef</h3><p>${escape(c.aid)} ${helped ? 'Actief bij elke volgende poging.' : `Kost ${HELP_COST} visjes, één keer voor deze proef. Hulp blijft bewaard.`}</p></div><button id="buy-help" class="secondary" ${helped || s.fish < HELP_COST ? 'disabled' : ''}>${helped ? 'Hulp actief' : `${HELP_COST} visjes · Maak makkelijker`}</button></div>
-      ${[3, 7, 11, 15, 17, 21].includes(c.id) ? '<button class="primary" id="inventory-trial">Terug naar de puzzel</button>' : ''}<h3>Jouw vaardigheden</h3><div class="skill-list">${Object.entries(
+      ${!!extra || [3, 7, 11, 15, 17, 21].includes(main.id) ? `<button class="primary" id="inventory-trial">${extra?.id === 'crane' ? 'Terug naar de kraan' : 'Terug naar de puzzel'}</button>` : ''}<h3>Jouw vaardigheden</h3><div class="skill-list">${Object.entries(
         SKILLS,
       )
         .map(
@@ -347,13 +387,26 @@ export class GameUI {
     );
     document
       .querySelector('#inventory-trial')
-      ?.addEventListener('click', () => (c.id === 3 ? this.chimneys() : this.trialPuzzle()));
+      ?.addEventListener('click', () =>
+        extra
+          ? extra.id === 'crane'
+            ? this.close()
+            : this.interludePuzzle(extra.id)
+          : main.id === 3
+            ? this.chimneys()
+            : this.trialPuzzle(),
+      );
     document.querySelector('#buy-hint')!.addEventListener('click', () => {
-      if (!store.buyHint(c.id)) return;
-      this.dialog({ title: 'Een kleine aanwijzing', text: c.hint, frame: 17 });
+      if (!(extra ? store.buyInterludeHint(extra.id) : store.buyHint(main.id))) return;
+      this.dialog({
+        title: 'Een kleine aanwijzing',
+        text: c.hint,
+        frame: 17,
+        after: extra && extra.id !== 'crane' ? () => this.interludePuzzle(extra.id) : undefined,
+      });
     });
     document.querySelector('#buy-help')!.addEventListener('click', () => {
-      if (!store.buyHelp(c.id)) return;
+      if (!(extra ? store.buyInterludeHelp(extra.id) : store.buyHelp(main.id))) return;
       emit('refresh-world');
       this.inventory();
       this.toast('Hulp gekocht. Deze blijft actief, ook als je opnieuw probeert.');
@@ -414,7 +467,14 @@ export class GameUI {
           )
             .map(
               (t) =>
-                `<button class="text-button" data-travel="${t.id}" ${!t.requires.every((r) => s.completed.includes(r)) ? 'disabled' : ''}>${s.completed.includes(t.id) ? '✓ ' : ''}${t.id}. ${t.name}</button>`,
+                `${INTERLUDES.filter((item) => item.before === t.id)
+                  .map(
+                    (item) =>
+                      `<button class="text-button interlude-map-link" data-map-interlude="${item.id}" ${!s.completed.includes(item.before - 1) ? 'disabled' : ''}>${s.interludes.completed.includes(item.id) ? '✓ ' : ''}Extra: ${item.name}</button>`,
+                  )
+                  .join(
+                    '',
+                  )}<button class="text-button" data-travel="${t.id}" ${!t.requires.every((r) => s.completed.includes(r)) ? 'disabled' : ''}>${s.completed.includes(t.id) ? '✓ ' : ''}${t.id}. ${t.name}</button>`,
             )
             .join('')}</div></div></li>`,
       ).join('')}</ol></div>
@@ -429,7 +489,46 @@ export class GameUI {
           emit('travel', { id: Number(b.dataset.travel) });
         }),
     );
+    document.querySelectorAll<HTMLButtonElement>('[data-map-interlude]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.close();
+          emit('start-interlude', b.dataset.mapInterlude);
+        }),
+    );
     document.querySelector('#map-finale')?.addEventListener('click', () => this.finale());
+  }
+  interludePuzzle(id: InterludeId) {
+    if (id === 'crane') return;
+    this.dialogAfter = undefined;
+    openInterludePuzzle(id, {
+      shell: (name, title, html, wide) =>
+        this.shell(
+          name,
+          title,
+          `<div class="interlude-illustration">${sprite(id === 'mirrors' ? 1 : id === 'factory' ? 2 : 3, '', 'interludeArt')}</div>` +
+            html,
+          wide,
+        ),
+      setCleanup: (fn) => {
+        this.modalCleanup = fn;
+      },
+      done: (won) => {
+        const meta = INTERLUDES.find((item) => item.id === won)!;
+        store.completeInterlude(won);
+        audio.play('win');
+        this.dialog({
+          title: `${meta.name} — gelukt!`,
+          text: `${meta.reward}. Je voortgang is opgeslagen. De route gaat verder.`,
+          frame: 17,
+          button: 'Verder op jacht',
+          after: () => emit('travel', { id: meta.before }),
+        });
+      },
+      openShop: () => this.inventory(),
+      helped: store.data.interludes.assistance.includes(id),
+      hintBought: store.data.interludes.hints.includes(id),
+    });
   }
   trialPuzzle() {
     if (this.activeId === 7) return this.mazePuzzle();
@@ -670,7 +769,7 @@ export class GameUI {
     this.shell(
       'admin',
       'Werkbank van de maker',
-      `<p class="muted">Ontwikkelmenu · alle 24 uitdagingen</p><form id="admin-form"><label class="field">Start een uitdaging<select id="admin-challenge">${CHALLENGES.map((c) => `<option value="${c.id}" >${c.id}. ${c.name}</option>`).join('')}</select></label><button class="secondary" type="button" id="admin-start">Start bij dit checkpoint</button><div class="admin-fields"><label class="field">Vissen<input type="number" id="admin-fish" min="0" max="9999" value="${s.fish}"/></label><label class="field">Levens<input type="number" id="admin-health" min="1" max="3" value="${s.health}"/></label></div><div class="settings-list">${Object.entries(
+      `<p class="muted">Ontwikkelmenu · 24 hoofdproeven en 4 extra proeven</p><form id="admin-form"><label class="field">Start een uitdaging<select id="admin-challenge">${CHALLENGES.map((c) => `<option value="${c.id}" >${c.id}. ${c.name}</option>`).join('')}${INTERLUDES.map((item) => `<option value="${item.id}">Extra: ${item.name}</option>`).join('')}</select></label><button class="secondary" type="button" id="admin-start">Start bij dit checkpoint</button><div class="admin-fields"><label class="field">Vissen<input type="number" id="admin-fish" min="0" max="9999" value="${s.fish}"/></label><label class="field">Levens<input type="number" id="admin-health" min="1" max="3" value="${s.health}"/></label></div><div class="settings-list">${Object.entries(
         SKILLS,
       )
         .map(
@@ -682,9 +781,15 @@ export class GameUI {
         )}</div><label class="field">Cadeauhint (pas te tonen na de volledige finale)<textarea id="admin-hint" rows="2" maxlength="500">${escape(s.giftHint)}</textarea></label><p class="build-note">De cadeauhint verschijnt voor spelers pas na alle medaillons en de eindpuzzel. Gekochte proefhulp blijft bewaard. Dit menu kan lokale testgegevens instellen.</p><button type="submit" class="primary">Instellingen bewaren ${icon('check')}</button></form>`,
     );
     document.querySelector('#admin-start')!.addEventListener('click', () => {
-      const id = Number((document.querySelector('#admin-challenge') as HTMLSelectElement).value);
+      const selected = (document.querySelector('#admin-challenge') as HTMLSelectElement).value;
+      const extra = INTERLUDES.find((item) => item.id === selected);
+      const id = extra?.before ?? Number(selected);
+      resetInterludePuzzleSessions();
       store.change((s) => {
         s.completed = Array.from({ length: id - 1 }, (_, i) => i + 1);
+        s.interludes.completed = INTERLUDES.filter((item) =>
+          extra ? item.before < id : item.before <= id,
+        ).map((item) => item.id);
         s.clues = id > 1 ? CLUES.map((c) => c.id) : [];
         s.medallions = BOSS_IDS.filter((boss) => boss < id).map(
           (boss) => BOSS_IDS.indexOf(boss) + 1,
@@ -697,7 +802,8 @@ export class GameUI {
         s.checkpoint = { x: 725, y: 580 };
       });
       this.close();
-      emit('travel', { id, debug: true });
+      if (extra) emit('start-interlude', extra.id);
+      else emit('travel', { id, debug: true });
       this.toast(`Checkpoint voor uitdaging ${id} geladen.`);
     });
     document.querySelector('#admin-form')!.addEventListener('submit', (e) => {

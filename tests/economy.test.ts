@@ -17,6 +17,7 @@ import {
   finalScore,
 } from '../src/economy.ts';
 import { freshSave, hasAssistance, store, validateSave } from '../src/state.ts';
+import { INTERLUDE_IDS } from '../src/interludes.ts';
 
 const memory = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {
@@ -65,7 +66,7 @@ test('hoofdstukken volgen de zes eindbazen en blokkeren onbekende indices', () =
   assert.equal(chapterUnlocked(1.5, [4]), false);
 });
 
-test('nieuw avontuur verdient exact maximaal 42 vissen zonder herhaalbare beloningen', () => {
+test('nieuw avontuur verdient exact maximaal 46 vissen zonder herhaalbare beloningen', () => {
   store.data = freshSave();
   for (let id = 1; id <= 24; id++) {
     store.complete(id);
@@ -79,7 +80,12 @@ test('nieuw avontuur verdient exact maximaal 42 vissen zonder herhaalbare beloni
     }
   }
   assert.equal(store.data.fish, 42);
-  assert.equal(finalScore(store.data), 4200);
+  for (const id of INTERLUDE_IDS) {
+    store.completeInterlude(id);
+    store.completeInterlude(id);
+  }
+  assert.equal(store.data.fish, 46);
+  assert.equal(finalScore(store.data), 4600);
   assert.deepEqual(store.data.medallions, [1, 2, 3, 4, 5, 6]);
   assert.ok(Object.values(store.data.skills).every(Boolean));
   assert.equal(store.data.collectedFish.length, 12);

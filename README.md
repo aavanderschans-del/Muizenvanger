@@ -1,6 +1,6 @@
 # Sander Kat: De Grote Muizenjacht
 
-Een Nederlandstalige, handgeschilderde browsergame met Phaser 3, TypeScript en Vite. Alle **24 uitdagingen in zes gebieden** zijn aangesloten, met zijwaarts platformen, achtervolgingen, sluipen, puzzels, muizengevechten en een medaillonfinale. De moeilijkheid loopt op; de speelduur van circa 90 minuten uit de oorspronkelijke briefing is geen gemeten of gegarandeerde speelduur.
+Een Nederlandstalige, handgeschilderde browsergame met Phaser 3, TypeScript en Vite. Alle **24 hoofdproeven en vier extra proeven in zes gebieden** zijn aangesloten, met zijwaarts platformen, achtervolgingen, sluipen, puzzels, muizengevechten en een medaillonfinale. De moeilijkheid loopt op; de speelduur van circa 90 minuten uit de oorspronkelijke briefing is geen gemeten of gegarandeerde speelduur.
 
 ## Starten
 
@@ -19,7 +19,7 @@ npm run build    # TypeScript-controle en productiebundel in dist/
 npm run preview  # serveer de productiebundel op poort 3000
 ```
 
-Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests gebruiken een bestaande ontwikkelserver of starten en stoppen zelf een lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
+Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:interludes` controleert de vier extra proeven, de winkel, menuherstel en mobiele invoer. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests gebruiken een bestaande ontwikkelserver of starten en stoppen zelf een lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
 
 De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill](docs/professional-development.md) leggen de werkwijze vast. De skill is projectlokaal geplaatst; een globale gebruikersinstallatie was niet mogelijk in de alleen-lezen gebruikersmap van deze Cloudomgeving.
 
@@ -50,11 +50,24 @@ Victor vraagt nu op meerdere plekken verplicht een dubbele sprong; negen boomsta
 
 De grote duik moet foutloos: elke balkbotsing herstart de volledige poging en zet alle alfabetstukjes terug. Dit geldt ook met hulp. In het donker zoek je met Q vier muizen en vang je ze van dichtbij met F of de vangknop, ook als ze bewegen.
 
+## Vier extra proeven
+
+De extra proeven staan tussen de bestaande levels, zonder vervanging: havenkraan na 9, krattenmagazijn na 11, spiegellabyrint na 14 en muizenfabriek na 21. Nieuwe spelers doen ze voordat de volgende hoofdproef start. Een eerder voltooide hoofdproef blijft voor oude saves beschikbaar; de extra proeven zijn dan nog via de wereldkaart te bezoeken.
+
+- **Havenkraan:** vier vrachten hijsen met traagheid, slinger, aangekondigde wind, obstakels en twee bewegende losplaatsen. A/D rijdt, W/S hijst, E grijpt/laat los; op mobiel de joystick en E. Drie fouten herstellen de levens; afgeleverde vrachten blijven tijdens de poging bewaard.
+- **Krattenmagazijn:** vier kratten in smalle doorgangen. WASD/pijlen of schermknoppen, Z maakt een stap ongedaan. De ontworpen oplossing vraagt 46 stappen en 17 duwen; trekken kan uitsluitend met gekochte hulp, één keer per poging.
+- **Spiegellabyrint:** negen draaibare spiegels, drie ontvangers, zeven alarmsensoren. Twee spiegels leiden af. Eén straal moet alle ontvangers in dezelfde proef raken zonder alarm.
+- **Muizenfabriek:** stel drie bandrichtingen en drie vertragingen in met de route en klokfasen als aanwijzingen. Daarna drie pakketten op tijd afstempelen. Het venster is 180 ms breed, met hulp 480 ms. Een misser herstart alleen het huidige pakket.
+
+De denkpuzzels bewaren hun bord tijdens het wisselen naar de winkel of een ander menu. Een browserherlaadbeurt begint de lopende extra proef opnieuw; voltooide proeven, beloningen en gekochte hulp blijven opgeslagen. Elke extra proef geeft eenmaal één visje.
+
+Gevangenis 18 en toren 23 hebben afwisselende lagen die ook met dubbele sprong, Muurklimmen of hulp niet over te slaan zijn. Parcours 20 heeft smallere stammen en grotere tussenruimtes. De gammele stammen van 20 en 24 vallen één seconde na de eerste landing; met hulp na 1,5 seconde. Bij 24 komen daar vleermuizen en een laser bij: lopen is te langzaam, ook met hulp blijft sprinten nodig. De laser vertrekt pas als je zelf gaat bewegen.
+
 ## Visjes, hulp en eindscore
 
-Een nieuw avontuur kan maximaal **42 visjes** verdienen: één per nieuwe proef, één extra per hoofdbaasmijlpaal en twee optionele wereldvissen per gebied. Herhalen levert geen nieuwe beloning op. Een hint kost **2 visjes** en is daarna gratis terug te lezen. Hulp voor één proef kost **3 visjes**, blijft voor die proef bewaard en maakt bijvoorbeeld de lijn rustiger, landingen ruimer, vijanden trager of vangmomenten langer. De precieze hulp staat vóór aankoop in de inventaris. Er is geen gratis algemene hulpstand meer.
+Een nieuw avontuur kan maximaal **46 visjes** verdienen: één per nieuwe proef, één extra per hoofdbaasmijlpaal en twee optionele wereldvissen per gebied. Herhalen levert geen nieuwe beloning op. Een hint kost **2 visjes** en is daarna gratis terug te lezen. Hulp voor één proef kost **3 visjes**, blijft voor die proef bewaard en maakt bijvoorbeeld de lijn rustiger, landingen ruimer, vijanden trager of vangmomenten langer. De precieze hulp staat vóór aankoop in de inventaris. Er is geen gratis algemene hulpstand meer.
 
-Elke overgebleven vis is **100 eindpunten** waard. Zonder uitgaven en met alle vissen is dat 4200 punten. Oude visvoorraden blijven behouden bij deze update; daardoor kunnen bestaande saves hoger scoren. Het openingsverhaal, de inventaris en de finale leggen dit uit. De cadeauhint wordt als eindbeloning pas na proef 24, zes verschillende medaillons en een goed opgeloste eindpuzzel getoond.
+Elke overgebleven vis is **100 eindpunten** waard. Zonder uitgaven en met alle vissen is dat 4600 punten. Oude visvoorraden blijven behouden bij deze update; daardoor kunnen bestaande saves hoger scoren. Het openingsverhaal, de inventaris en de finale leggen dit uit. De cadeauhint wordt als eindbeloning pas na proef 24, zes verschillende medaillons en een goed opgeloste eindpuzzel getoond.
 
 ## Besturing
 
@@ -90,7 +103,7 @@ Bestaande saves blijven behouden. De oude pootafdruk wordt gemigreerd naar het g
 
 Open met **Ctrl + Shift + D** (ook met een Nederlands toetsenbord). Dit is een lokale werkbank voor de maker, geen beveiligde beheerdersomgeving. De maker kan:
 
-- elk van de 24 uitdagingen bij het juiste checkpoint starten;
+- elk van de 24 hoofdproeven en vier extra proeven bij het juiste checkpoint starten;
 - vissen en levens instellen;
 - vaardigheidsflags wisselen;
 - de uiteindelijke cadeauhint aanpassen;
@@ -112,6 +125,11 @@ src/
   AdventureScene.ts   # wereld, collisions, springen, interacties, waslijn en Rinus
   CampaignScene.ts    # actieproeven in gebied 2–6
   platform.ts         # vaste tijdstappen, sprongfysica en parcoursen
+  InterludeScene.ts   # havenkraan en toegang tot extra puzzels
+  interludes.ts       # invoegplaatsen, doelen en hulp van vier extra proeven
+  crane.ts            # slinger-, wind- en losplaatsfysica
+  interlude-puzzles.ts # spiegels, kratten en fabriek: pure spelregels
+  interlude-puzzle-ui.ts # puzzelbediening en tijdelijk bordherstel
   puzzles.ts          # logische borden, poortdoolhof en medaillonpuzzel
   economy.ts          # visprijzen, beloningen en eindscore
   controls.ts         # toetsenbord, actie-invoer, joystickstatus, pauze

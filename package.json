@@ -13,11 +13,12 @@
     "format:check": "prettier --check .",
     "lint": "eslint src tests scripts eslint.config.js",
     "typecheck": "tsc --noEmit",
-    "quality": "npm run format:check && npm run lint && npm test && npm run build && npm run test:gameplay && npm run test:reported-bugs && npm run test:trial-tuning && npm run test:campaign && npm run test:standalone",
+    "quality": "npm run format:check && npm run lint && npm test && npm run build && npm run test:gameplay && npm run test:reported-bugs && npm run test:trial-tuning && npm run test:campaign && npm run test:interludes && npm run test:standalone",
     "test:standalone": "node tests/standalone.mjs",
     "test:campaign": "node tests/roof-assistance.mjs && node tests/campaign-puzzles.mjs && node tests/campaign-mobile.mjs && node tests/campaign-platform.mjs && node tests/campaign-ground.mjs",
     "test:reported-bugs": "node tests/reported-bugs.mjs",
-    "test:trial-tuning": "node tests/trial-tuning.mjs"
+    "test:trial-tuning": "node tests/trial-tuning.mjs",
+    "test:interludes": "node tests/interlude-crane.mjs && node tests/interlude-puzzles.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"

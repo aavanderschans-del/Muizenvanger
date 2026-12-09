@@ -8,6 +8,7 @@ export interface Platform {
   period?: number;
   phase?: number;
   checkpoint?: boolean;
+  crumbleAfter?: number;
 }
 export interface PlatformHazard {
   x: number;
@@ -35,6 +36,7 @@ export interface PlatformLevel {
   height: number;
   doubleJump: boolean;
   timeLimit: number;
+  requireLastLanding?: boolean;
 }
 export interface Runner {
   x: number;
@@ -49,6 +51,7 @@ export interface Runner {
   falls: number;
   invulnerable: number;
   reached: boolean;
+  crumbleStarted: number[];
 }
 export interface PlatformInput {
   x: number;
@@ -77,7 +80,31 @@ export function platformWalkerPosition(
 }
 export function platformChaseSpeed(id: number, assisted = false) {
   if (id === 8) return assisted ? 145 : 190;
-  return assisted ? 138 : 184;
+  return assisted ? 270 : 290;
+}
+/** Runtime deck position is shared with rendering; collapsed decks never collide. */
+export function platformRuntime(p: Platform, index: number, runner: Runner, assisted = false) {
+  const at = platformPosition(p, runner.elapsed);
+  const started = runner.crumbleStarted[index] ?? -1;
+  if (!p.crumbleAfter || p.checkpoint || started < 0)
+    return { ...at, falling: false, remaining: null };
+  const remaining = p.crumbleAfter * (assisted ? 1.5 : 1) - (runner.elapsed - started);
+  const falling = remaining <= 1e-8;
+  return {
+    x: at.x,
+    y: at.y + (falling ? 450 * remaining * remaining : 0),
+    falling,
+    remaining: Math.max(0, remaining),
+  };
+}
+export function platformChaseGap(id: number, respawn = false) {
+  return id === 24 ? 90 : respawn ? 450 : 420;
+}
+export function platformChaseCaught(id: number, runnerX: number, ghostX: number) {
+  return ghostX > runnerX + platformChaseCatchOffset(id);
+}
+export function platformChaseCatchOffset(id: number) {
+  return id === 24 ? -25 : 50;
 }
 export function createRunner(level: PlatformLevel): Runner {
   return {
@@ -92,6 +119,7 @@ export function createRunner(level: PlatformLevel): Runner {
     falls: 0,
     invulnerable: 0,
     reached: false,
+    crumbleStarted: level.platforms.map(() => -1),
   };
 }
 export function resetRunner(runner: Runner, level: PlatformLevel) {
@@ -105,6 +133,7 @@ export function resetRunner(runner: Runner, level: PlatformLevel) {
   runner.grounded = runner.checkpoint;
   runner.coyote = 0.1;
   runner.invulnerable = 1.2;
+  runner.crumbleStarted = level.platforms.map(() => -1);
   runner.falls++;
 }
 export function advanceRunner(
@@ -124,11 +153,18 @@ export function advanceRunner(
     const grounded = runner.grounded;
     if (grounded >= 0) {
       const p = level.platforms[grounded];
-      const before = platformPosition(p, runner.elapsed - dt);
-      const now = platformPosition(p, runner.elapsed);
-      runner.x += now.x - before.x;
-      runner.y += now.y - before.y;
-      runner.coyote = 0.1;
+      if (p.crumbleAfter && !p.checkpoint && runner.crumbleStarted[grounded] < 0)
+        runner.crumbleStarted[grounded] = runner.elapsed;
+      const now = platformRuntime(p, grounded, runner, assisted);
+      if (now.falling) {
+        runner.grounded = -1;
+        runner.coyote = 0;
+      } else {
+        const before = platformPosition(p, runner.elapsed - dt);
+        runner.x += now.x - before.x;
+        runner.y += now.y - before.y;
+        runner.coyote = 0.1;
+      }
     } else runner.coyote = Math.max(0, runner.coyote - dt);
     const maxSpeed = input.sprint ? PLATFORM_PHYSICS.sprint : PLATFORM_PHYSICS.walk;
     const desired = input.x * maxSpeed;
@@ -149,7 +185,8 @@ export function advanceRunner(
     if (runner.vy >= 0) {
       for (let i = 0; i < level.platforms.length; i++) {
         const p = level.platforms[i];
-        const at = platformPosition(p, runner.elapsed);
+        const at = platformRuntime(p, i, runner, assisted);
+        if (at.falling) continue;
         const padding = assisted ? 20 : 0;
         if (
           oldY <= at.y + 8 &&
@@ -160,6 +197,8 @@ export function advanceRunner(
           runner.vy = 0;
           runner.jumps = 0;
           runner.grounded = i;
+          if (p.crumbleAfter && !p.checkpoint && runner.crumbleStarted[i] < 0)
+            runner.crumbleStarted[i] = runner.elapsed;
           if (p.checkpoint) runner.checkpoint = i;
           break;
         }
@@ -177,7 +216,9 @@ export function advanceRunner(
         }));
     if (runner.y > level.height + 130 || collision) resetRunner(runner, level);
     runner.reached =
-      Math.abs(runner.x - level.goal.x) < 70 && Math.abs(runner.y - level.goal.y) < 80;
+      Math.abs(runner.x - level.goal.x) < 70 &&
+      Math.abs(runner.y - level.goal.y) < 80 &&
+      (!level.requireLastLanding || runner.grounded === level.platforms.length - 1);
   }
   return runner;
 }
@@ -185,81 +226,55 @@ export function advanceRunner(
 /** Authored jump distances stay inside the single/double-jump envelope. */
 export function campaignPlatformLevel(id: number): PlatformLevel {
   if (id === 8 || id === 9) return forestAndHarborLevel(id);
-  const vertical = id === 18 || id === 23;
+  if ([18, 20, 23, 24].includes(id)) return latePlatformLevel(id);
   const hard = id >= 19;
-  const count = id === 19 ? 28 : id === 20 ? 23 : vertical ? 18 : id === 24 ? 22 : 15;
+  const count = id === 19 ? 28 : 15;
   const platforms: Platform[] = [];
-  if (vertical) {
-    for (let i = 0; i < count; i++) {
-      const towerX = [350, 590, 830, 590][i % 4];
-      platforms.push({
-        x: id === 23 ? towerX : i % 2 === 0 ? 400 : 620,
-        y: 2420 - i * 112,
-        width: i === 0 ? 270 : id === 23 ? 125 : 145,
-        checkpoint: i % 4 === 0,
-        moveX: i % 5 === 3 ? 36 : 0,
-        period: 3.8,
-        phase: i,
-      });
+  let x = 170;
+  for (let i = 0; i < count; i++) {
+    const section = Math.floor(i / 3),
+      step = i % 3;
+    if (i > 0)
+      x +=
+        id === 19
+          ? [205, 230, 215, 225, 238, 220, 270, 245, 235][Math.min(8, section)]
+          : id === 5
+            ? 216
+            : 238;
+    let y = 680 - (step === 1 ? 65 : step === 2 ? 20 : 0);
+    let width = i === 0 || i === count - 1 ? 240 : hard ? 125 : 150;
+    let moveX = 0,
+      moveY = 0;
+    if (id === 5) {
+      y = 700 - [0, 55, 105, 50, 0][i % 5];
+      width = i % 3 === 0 ? 200 : 150;
     }
-  } else {
-    let x = 170;
-    for (let i = 0; i < count; i++) {
-      const section = Math.floor(i / 3),
-        step = i % 3;
-      if (i > 0)
-        x +=
-          id === 19
-            ? [205, 230, 215, 225, 238, 220, 270, 245, 235][Math.min(8, section)]
-            : id === 5
-              ? 216
-              : id === 24
-                ? 252
-                : 238;
-      let y = 680 - (step === 1 ? 65 : step === 2 ? 20 : 0);
-      let width = i === 0 || i === count - 1 ? 240 : hard ? 125 : 150;
-      let moveX = 0,
-        moveY = 0;
-      if (id === 5) {
-        y = 700 - [0, 55, 105, 50, 0][i % 5];
-        width = i % 3 === 0 ? 200 : 150;
-      }
-      if (id === 19) {
-        y = 690 - (section === 3 ? step * 88 : section === 6 ? step * 55 : step === 1 ? 48 : 0);
-        width = section === 2 || section === 8 ? 110 : section === 0 ? 190 : 140;
-        moveX = section === 1 && step === 1 ? 42 : 0;
-        moveY = (section === 5 || section === 7) && step === 1 ? 48 : 0;
-      }
-      if (id === 20) {
-        y = 700 - [0, 85, 170, 255, 170, 80][i % 6];
-        width = i % 3 === 0 ? 180 : 108;
-        moveY = i % 4 === 2 ? 30 : 0;
-      }
-      if (id === 24) {
-        y = 720 - [0, 65, 130, 195, 110, 30][i % 6];
-        width = i % 3 === 0 ? 180 : 135;
-      }
-      platforms.push({
-        x,
-        y,
-        width,
-        checkpoint: i % 3 === 0,
-        moveX,
-        moveY,
-        period: 3.5 + (i % 3) * 0.6,
-        phase: i * 0.7,
-      });
+    if (id === 19) {
+      y = 690 - (section === 3 ? step * 88 : section === 6 ? step * 55 : step === 1 ? 48 : 0);
+      width = section === 2 || section === 8 ? 110 : section === 0 ? 190 : 140;
+      moveX = section === 1 && step === 1 ? 42 : 0;
+      moveY = (section === 5 || section === 7) && step === 1 ? 48 : 0;
     }
+    platforms.push({
+      x,
+      y,
+      width,
+      checkpoint: i % 3 === 0,
+      moveX,
+      moveY,
+      period: 3.5 + (i % 3) * 0.6,
+      phase: i * 0.7,
+    });
   }
   const hazards: PlatformHazard[] = [];
   for (let i = hard ? 2 : 4; i < platforms.length - 1; i += hard ? 3 : 4) {
     const p = platforms[i];
     hazards.push({
-      x: p.x + (vertical ? 100 : 105),
-      y: p.y - (vertical ? 60 : 90),
+      x: p.x + 105,
+      y: p.y - 90,
       radius: hard ? 23 : 21,
-      moveX: vertical ? 70 : 0,
-      moveY: vertical ? 0 : 90,
+      moveX: 0,
+      moveY: 90,
       period: hard ? 2.4 : 3.4,
       phase: i,
     });
@@ -271,10 +286,10 @@ export function campaignPlatformLevel(id: number): PlatformLevel {
     hazards,
     start: { x: first.x, y: first.y },
     goal: { x: last.x + 30, y: last.y },
-    width: vertical ? 1100 : last.x + 240,
-    height: vertical ? 2580 : 870,
+    width: last.x + 240,
+    height: 870,
     doubleJump: id !== 5,
-    timeLimit: id === 19 ? 180 : id === 20 ? 150 : vertical ? 180 : 120,
+    timeLimit: id === 19 ? 180 : 120,
   };
 }
 
@@ -367,5 +382,91 @@ function forestAndHarborLevel(id: number): PlatformLevel {
     height: 900,
     doubleJump: true,
     timeLimit: 150,
+  };
+}
+
+/** Late trials demand every layer and use stable refuges between fragile decks. */
+function latePlatformLevel(id: number): PlatformLevel {
+  const vertical = id === 18 || id === 23;
+  const count = vertical ? 18 : id === 20 ? 23 : 22;
+  const platforms: Platform[] = [];
+  for (let i = 0; i < count; i++) {
+    const checkpoint = i % (id === 24 ? 4 : vertical ? 4 : 3) === 0;
+    if (vertical) {
+      platforms.push({
+        x: id === 18 ? (i % 2 === 0 ? 400 : 620) : [350, 590, 830, 590][i % 4],
+        y: 4200 - i * 220,
+        width: i === 0 ? 210 : checkpoint ? 175 : id === 18 ? 125 : 115,
+        checkpoint,
+        moveX: !checkpoint && i % 5 === 3 ? 28 : 0,
+        period: 3.8,
+        phase: i,
+      });
+    } else {
+      const previous = platforms[i - 1];
+      const gap =
+        id === 20 ? [300, 325, 310, 335, 305][i % 5] : [320, 325, 330, 325, 320, 315][i % 6];
+      platforms.push({
+        x: i === 0 ? 170 : previous.x + gap,
+        y:
+          id === 20 ? 700 - [0, 85, 170, 255, 170, 80][i % 6] : 720 - [0, 20, 0, -15, 15, 0][i % 6],
+        width:
+          i === 0 || i === count - 1
+            ? 200
+            : checkpoint
+              ? 170
+              : id === 20
+                ? [80, 95, 105][(i % 4) % 3]
+                : [100, 110, 120][i % 3],
+        checkpoint,
+        moveX: !checkpoint && id === 20 && i % 5 === 2 ? 24 : 0,
+        moveY: !checkpoint && id === 20 && i % 4 === 2 ? 20 : 0,
+        crumbleAfter:
+          !checkpoint && i !== count - 1 && (id === 24 || i % 3 === 1 || i % 4 === 2)
+            ? 1
+            : undefined,
+        period: 4.2,
+        phase: i * 0.7,
+      });
+    }
+  }
+  const hazards: PlatformHazard[] = [];
+  for (let i = vertical ? 2 : 5; i < count - 1; i += vertical ? 4 : 6) {
+    const p = platforms[i];
+    hazards.push({
+      x: p.x + (vertical ? 100 : 115),
+      y: p.y - (vertical ? 80 : 105),
+      radius: 20,
+      moveX: vertical ? 55 : 0,
+      moveY: vertical ? 0 : 80,
+      period: 3.2,
+      phase: i,
+    });
+  }
+  const bats: PlatformHazard[] =
+    id === 24
+      ? [2, 6, 13, 17].map((index, i) => ({
+          x: platforms[index].x + 20,
+          y: platforms[index].y - 135,
+          radius: 18,
+          moveX: 75,
+          moveY: 55,
+          period: 3.5 + i * 0.3,
+          phase: i * 1.3,
+        }))
+      : [];
+  const first = platforms[0],
+    last = platforms[count - 1];
+  return {
+    platforms,
+    hazards,
+    bats,
+    start: { x: first.x, y: first.y },
+    goal: { x: last.x + 30, y: last.y },
+    width: vertical ? 1100 : last.x + 240,
+    height: vertical ? 4360 : 920,
+    doubleJump: true,
+    timeLimit: vertical ? 240 : id === 20 ? 180 : 150,
+    requireLastLanding: vertical,
   };
 }

@@ -1,5 +1,6 @@
 import { BOSS_IDS, CHALLENGES, CLUES, CONFIG, type Skill } from './data.ts';
 import { HINT_COST, HELP_COST, completionFish, isWorldFish } from './economy.ts';
+import { isInterludeId, type InterludeId } from './interludes.ts';
 
 export interface SaveState {
   version: 1;
@@ -14,6 +15,7 @@ export interface SaveState {
   assistance: number[];
   hints: number[];
   worldClues: string[];
+  interludes: { completed: InterludeId[]; hints: InterludeId[]; assistance: InterludeId[] };
   health: number;
   checkpoint: { x: number; y: number };
   explored: string[];
@@ -44,6 +46,7 @@ export function freshSave(): SaveState {
     assistance: [],
     hints: [],
     worldClues: [],
+    interludes: { completed: [], hints: [], assistance: [] },
     health: 3,
     checkpoint: { x: 725, y: 580 },
     explored: [],
@@ -77,6 +80,10 @@ export function validateSave(raw: unknown): SaveState {
   d.collectedFish = ids(s.collectedFish, 0, 111).filter((id) => id <= 8 || isWorldFish(id));
   d.assistance = ids(s.assistance, 1, 24);
   d.hints = ids(s.hints, 1, 24);
+  for (const key of ['completed', 'hints', 'assistance'] as const) {
+    const values = s.interludes?.[key];
+    d.interludes[key] = Array.isArray(values) ? [...new Set(values.filter(isInterludeId))] : [];
+  }
   d.worldClues = Array.isArray(s.worldClues)
     ? [
         ...new Set(
@@ -103,7 +110,7 @@ export function validateSave(raw: unknown): SaveState {
     ? s.explored.filter((c) => typeof c === 'string' && /^\d{1,2},\d{1,2}$/.test(c)).slice(0, 2000)
     : [];
   // Legacy balances are grandfathered: changing the earning rules never confiscates fish.
-  // The 42-fish limit describes new-game earnings, not a balance cap on old saves.
+  // The new-game fish budget describes new-game earnings, not a balance cap on old saves.
   d.fish = Math.floor(finite(s.fish, 0, 0, Number.MAX_SAFE_INTEGER));
   d.health = Math.ceil(finite(s.health, 3, 1, 3));
   d.checkpoint = {
@@ -183,6 +190,30 @@ class Store extends EventTarget {
       grantCompletionUnlocks(s, id);
     });
   }
+  completeInterlude(id: InterludeId) {
+    if (!isInterludeId(id) || this.data.interludes.completed.includes(id)) return;
+    this.change((s) => {
+      s.interludes.completed.push(id);
+      s.fish++;
+      s.health = 3;
+    });
+  }
+  buyInterludeHint(id: InterludeId) {
+    return this.buyInterlude(id, 'hints', HINT_COST);
+  }
+  buyInterludeHelp(id: InterludeId) {
+    return this.buyInterlude(id, 'assistance', HELP_COST);
+  }
+  private buyInterlude(id: InterludeId, kind: 'hints' | 'assistance', cost: number) {
+    if (!isInterludeId(id)) return false;
+    if (this.data.interludes[kind].includes(id)) return true;
+    if (this.data.fish < cost) return false;
+    this.change((s) => {
+      s.fish -= cost;
+      s.interludes[kind].push(id);
+    });
+    return true;
+  }
   hasAssistance(id: number) {
     return this.data.assistance.includes(id);
   }
@@ -220,6 +251,9 @@ class Store extends EventTarget {
 export const store = new Store();
 export function hasAssistance(id: number) {
   return store.hasAssistance(id);
+}
+export function hasInterludeHelp(id: InterludeId) {
+  return store.data.interludes.assistance.includes(id);
 }
 export const events = new EventTarget();
 export function emit(name: string, detail?: unknown) {

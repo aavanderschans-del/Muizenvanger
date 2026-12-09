@@ -6,6 +6,8 @@ import { CampaignScene } from './CampaignScene';
 import { events, store, emit } from './state';
 import { canStart, CHAPTERS, CHALLENGES, challengeChapter } from './data';
 import { controls } from './controls';
+import { InterludeScene } from './InterludeScene';
+import { INTERLUDES, pendingInterlude, isInterludeId, type InterludeId } from './interludes';
 
 new GameUI();
 export const game = new Phaser.Game({
@@ -16,13 +18,19 @@ export const game = new Phaser.Game({
   backgroundColor: '#b98660',
   render: { antialias: true, roundPixels: false, powerPreference: 'high-performance' },
   scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [AdventureScene, CampaignScene],
+  scene: [AdventureScene, CampaignScene, InterludeScene],
   input: { activePointers: 4, keyboard: false },
   banner: false,
 });
 
 function travel(id: number) {
   if (!Number.isInteger(id) || !canStart(id, store.data.completed)) return;
+  const extra = pendingInterlude(id, store.data.completed, store.data.interludes.completed);
+  if (extra) {
+    startInterlude(extra.id);
+    return;
+  }
+  emit('interlude-active', null);
   controls.clear();
   emit('challenge-hud', null);
   emit('prompt', '');
@@ -30,15 +38,36 @@ function travel(id: number) {
     s.chapter = challengeChapter(id);
     s.health = 3;
   });
-  for (const key of ['adventure', 'campaign']) if (game.scene.isActive(key)) game.scene.stop(key);
+  for (const key of ['adventure', 'campaign', 'interlude'])
+    if (game.scene.isActive(key)) game.scene.stop(key);
   if (id <= 4) {
     game.scene.start('adventure');
     // The village remains explorable. Its trials are entered at their world markers.
     emit('toast', 'Terug in het Dakendorp. Bezoek de proef bij de markering op de kaart.');
   } else game.scene.start('campaign', { id });
 }
+function startInterlude(id: InterludeId) {
+  const meta = INTERLUDES.find((item) => item.id === id);
+  if (!meta || !store.data.completed.includes(meta.before - 1)) return;
+  controls.clear();
+  emit('challenge-hud', null);
+  emit('prompt', '');
+  store.change((s) => {
+    s.chapter = meta.chapter;
+    s.health = 3;
+  });
+  for (const key of ['adventure', 'campaign', 'interlude'])
+    if (game.scene.isActive(key)) game.scene.stop(key);
+  game.scene.start('interlude', { id });
+}
+events.addEventListener('start-interlude', (e) => {
+  const id = (e as CustomEvent).detail;
+  if (isInterludeId(id)) startInterlude(id);
+});
 events.addEventListener('travel', (e) => travel((e as CustomEvent<{ id: number }>).detail.id));
 store.addEventListener('reset', () => {
+  emit('interlude-active', null);
+  if (game.scene.isActive('interlude')) game.scene.stop('interlude');
   if (game.scene.isActive('campaign')) game.scene.stop('campaign');
   if (!game.scene.isActive('adventure')) game.scene.start('adventure');
 });

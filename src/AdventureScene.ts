@@ -72,6 +72,7 @@ export class AdventureScene extends Phaser.Scene {
     this.load.spritesheet('props', '/assets/props.png', { frameWidth: 512, frameHeight: 512 });
     this.load.image('challengeArtSource', '/assets/challenge-art.png');
     this.load.image('trialCreaturesSource', '/assets/trial-creatures.png');
+    this.load.image('interludeArtSource', '/assets/interlude-art.png');
   }
   create() {
     emit('roof-trial', null);
@@ -98,6 +99,13 @@ export class AdventureScene extends Phaser.Scene {
     if (!this.textures.exists('trialCreatures')) {
       const source = this.textures.get('trialCreaturesSource').getSourceImage() as HTMLImageElement;
       this.textures.addSpriteSheet('trialCreatures', source, {
+        frameWidth: Math.floor(source.width / 2),
+        frameHeight: Math.floor(source.height / 2),
+      });
+    }
+    if (!this.textures.exists('interludeArt')) {
+      const source = this.textures.get('interludeArtSource').getSourceImage() as HTMLImageElement;
+      this.textures.addSpriteSheet('interludeArt', source, {
         frameWidth: Math.floor(source.width / 2),
         frameHeight: Math.floor(source.height / 2),
       });

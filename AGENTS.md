@@ -2,7 +2,7 @@
 
 ## Scope en bestaande werking
 
-Dit project bevat zes gebieden, 24 uitdagingen en een medaillonfinale. De lopende gebruikersopdracht breidt de eerste vier dakproeven uit; behoud die bestaande spelroute. Lees `README.md` en `docs/roadmap.md` voor de actuele scope; presenteer geplande functies nooit als speelbaar. Behoud werkende functionaliteit, saves en toetsenbord-/aanraakbesturing. Begin niet opnieuw.
+Dit project bevat zes gebieden, 24 hoofdproeven, vier extra proeven en een medaillonfinale. De extra proeven staan vóór 10, 12, 15 en 22; behoud de bestaande spelroute en oude voortgang. Lees `README.md` en `docs/roadmap.md` voor de actuele scope; presenteer geplande functies nooit als speelbaar. Behoud werkende functionaliteit, saves en toetsenbord-/aanraakbesturing. Begin niet opnieuw.
 
 ## Programmeerprincipes
 
@@ -17,7 +17,7 @@ Dit project bevat zes gebieden, 24 uitdagingen en een medaillonfinale. De lopend
 
 ## Architectuur en configuratie
 
-Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
+Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`. `InterludeScene.ts` en `crane.ts` beheren de havenkraan; `interlude-puzzles.ts` en `interlude-puzzle-ui.ts` de drie nieuwe puzzels, met metadata in `interludes.ts`. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
 
 Savekey: `sander-kat.avontuur.v1`. Wijzig het schema alleen met compatibele validatie/migratie en regressietests. Gegevens blijven lokaal. De verborgen werkbank is een lokale ontwikkelfunctie en geen beveiligingsgrens. De finale mag de hint alleen via de volledige finalevoorwaarden onthullen. De afzonderlijk voorgeschreven bordinspectie blijft intact.
 
@@ -31,6 +31,7 @@ Gebruik bij grotere opdrachten waar zinvol een onafhankelijke reviewer/tester of
 
 - `npm run quality`: opmaakcontrole, ESLint, TypeScript, unit-/regressietests, productiebuild en browserroutes.
 - `npm run test:gameplay`: volledige eerste spelroute in Chromium, saves/herladen, puzzel, Rinus en mobiele joystick. De test start zelf zo nodig een lokale server en gebruikt een geïsoleerd browserprofiel.
+- `npm run test:interludes`: vier extra proeven met echte bediening, winkel/menuherstel en mobiele emulatie.
 - `npm run format`: bewuste opmaakwijzigingen.
 
 Gebruik alleen passende tools: Prettier, ESLint, TypeScript, Node's ingebouwde testrunner en Playwright. Voeg Vitest, jscpd, Knip, Lighthouse of hooks pas toe bij aangetoonde meerwaarde. Verzwak geen tests of controles om een fout te verbergen. CI voert de relevante kwaliteitscontroles en de spelroute uit.

@@ -21,7 +21,7 @@ async function read(p = page) {
       [...document.scripts].find((s) => s.src.includes('/src/main.ts')).src
     );
     const s = game.scene.getScene('adventure');
-    return { x: s.x, y: s.y, mode: s.mode };
+    return { x: s.x, y: s.y, mode: s.mode, clock: s.clock };
   });
 }
 async function initialize(p) {
@@ -47,9 +47,12 @@ async function positionBoss(p, x, y) {
   );
 }
 async function hold(key, ms) {
+  const start = (await read()).clock;
   await page.keyboard.down(key);
-  await page.waitForTimeout(ms);
+  const deadline = Date.now() + 8000;
+  while ((await read()).clock - start < ms && Date.now() < deadline) await page.waitForTimeout(40);
   await page.keyboard.up(key);
+  assert.ok((await read()).clock - start >= ms, 'Gameplay clock must advance while moving');
 }
 function route() {
   const q = [{ s: freshMaze(), path: [] }],
@@ -190,6 +193,7 @@ try {
   console.log(
     'MAZE: real stealth6 -> maze7 transition, WASD/arrows, E reopen, no duplicate listener, complete -> Victor8 passed',
   );
+  await page.close();
   const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -207,7 +211,9 @@ try {
     type: 'touchStart',
     touchPoints: [{ x: joy.x + joy.width / 2, y: joy.y + joy.height / 2 - 30, id: 1 }],
   });
-  await mobile.waitForTimeout(850);
+  const movementDeadline = Date.now() + 8000;
+  while ((await read(mobile)).y >= start.y - 130 && Date.now() < movementDeadline)
+    await mobile.waitForTimeout(40);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   assert.ok(
     (await read(mobile)).y < start.y - 125,

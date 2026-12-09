@@ -233,11 +233,11 @@ export const CHALLENGES = [
   {
     id: 18,
     name: 'Ontsnappen uit de gevangenis',
-    goal: 'Klim met dubbele sprongen naar het gevangenisluik en sluit Sjors op.',
+    goal: 'Bereik elke laag met dubbele sprongen, klim naar het gevangenisluik en sluit Sjors op.',
     requires: [17],
     reward: 'Medaillon 4 en Muurklimmen',
     kind: 'platform',
-    hint: 'Loop tot aan de rand voordat je omhoog springt. Gebruik je tweede sprong pas in de lucht om de volgende richel te halen. Vlaggen bewaren je plek.',
+    hint: 'Land op elke afwisselende laag. Spring bij de rand en gebruik de tweede sprong rond het hoogste punt. Twee lagen tegelijk halen kan niet. Vlaggen bewaren je plek.',
     aid: 'Je krijgt een hogere sprong, ruimere landingstolerantie, rustigere obstakels en meer tijd.',
   },
   {
@@ -253,12 +253,12 @@ export const CHALLENGES = [
   {
     id: 20,
     name: 'Het bijna onmogelijke parcours',
-    goal: 'Bereik via de smalle vestingroute de voortgangssleutel.',
+    goal: 'Bereik via kleine, ver uit elkaar liggende en gammele stammen de voortgangssleutel.',
     requires: [19],
     reward: 'Een voortgangssleutel',
     kind: 'platform',
-    hint: 'Haast je niet langs de hindernissen: een goed gekozen moment is belangrijker dan snelheid.',
-    aid: 'Je krijgt een hogere sprong, ruimere landingstolerantie, rustigere obstakels en meer tijd.',
+    hint: 'Een gammele stam valt één seconde na je eerste landing. Plan de volgende sprong vóór je landt en vertrek meteen. Alleen vlaggen zijn blijvend veilig.',
+    aid: 'Gammele stammen houden 1,5 seconde. Je springt hoger, landt ruimer en krijgt meer tijd; obstakels bewegen rustiger.',
   },
   {
     id: 21,
@@ -283,11 +283,11 @@ export const CHALLENGES = [
   {
     id: 23,
     name: 'De beklimming van de Klokkentoren',
-    goal: 'Bereik langs de torenhindernissen de top.',
+    goal: 'Beklim iedere laag van de toren en land op het hoogste balkon.',
     requires: [22],
     reward: 'Toegang tot De Grote Pieper',
     kind: 'platform',
-    hint: 'Kijk naar het ritme van de hindernissen en plan je volgende veilige landing.',
+    hint: 'Volg de lagen om en om. Gebruik de dubbele sprong rond het hoogste punt. Ook met Muurklimmen kun je geen laag overslaan; de top telt pas na een landing.',
     aid: 'Je krijgt een hogere sprong, ruimere landingstolerantie, rustigere obstakels en meer tijd.',
   },
   {
@@ -297,8 +297,8 @@ export const CHALLENGES = [
     requires: [23],
     reward: 'Medaillon 6 en de onthulling van het cadeau',
     kind: 'finale',
-    hint: 'Blijf de rode achtervolgingsgrens voor. Gebruik dubbele sprongen en checkpoints. Snijd De Grote Pieper op het laatste balkon af en vang hem met F.',
-    aid: 'De achtervolging gaat rustiger, je landingen worden ruimer en je kunt De Grote Pieper van verder weg vangen.',
+    hint: 'Houd Shift ingedrukt: lopen is te langzaam voor de laser. Vertrek snel van gammele stammen en ontwijk de vleermuizen. Spring alleen zo hoog als nodig. Vang De Grote Pieper op het laatste balkon met F.',
+    aid: 'De laser en vleermuizen gaan rustiger, stammen houden 1,5 seconde en je landingen en vangbereik worden ruimer. Ook met hulp blijft sprinten nodig.',
   },
 ];
 

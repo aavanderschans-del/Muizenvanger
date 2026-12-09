@@ -11,6 +11,9 @@ import {
   platformPosition,
   platformWalkerPosition,
   platformChaseSpeed,
+  platformChaseGap,
+  platformChaseCaught,
+  platformRuntime,
   type PlatformLevel,
   type Runner,
 } from './platform';
@@ -44,12 +47,12 @@ const INSTRUCTIONS: Record<number, string> = {
   13: 'Simon stuurt drie golven muizen op je af. Rode banen kondigen hun sprint aan. Spring om botsingen te ontwijken en gebruik F van dichtbij wanneer een muis op adem komt. Na iedere golf herstel je één hartje.',
   14: 'Vang de vier muizen in het donker. Q geeft drie seconden nachtzicht; daarna moet het even opladen. Ga naast een muis staan en druk op F, of gebruik de vangknop op het scherm. Ook een lopende muis kun je van dichtbij vangen. Hun sprint blijft gevaarlijk.',
   16: 'De rollen zijn omgedraaid. Lok drie muizen in de koperen vallen. Ga achter een val staan, wacht op de rode sprintbaan en spring opzij zodra de muis aanvalt. F houdt een muis kort bezig, maar alleen de vallen rekenen hem in.',
-  18: 'Ontsnap via de smalle richels omhoog. Je dubbele sprong is onmisbaar. De gele vlaggen zijn veilige rustplaatsen. Ontwijk de wachtende muizen en bereik het luik bovenaan. Daar leer je muurklimmen voor de laatste gebieden.',
+  18: 'Elke laag is verplicht: de stammen staan te hoog om een laag over te slaan. Ontsnap via de smalle richels omhoog. Je dubbele sprong is onmisbaar. De gele vlaggen zijn veilige rustplaatsen. Ontwijk de wachtende muizen en bereik het luik bovenaan. Daar leer je muurklimmen voor de laatste gebieden.',
   19: 'Negen korte hindernissen achter elkaar: elke derde landing is een aparte proef en een checkpoint. Spring, rem en wacht op het juiste moment. Je mag iedere mislukte proef opnieuw doen zonder de vorige acht te verliezen. De klok blijft wel meetellen.',
-  20: 'Dit parcours combineert alles: kleine landingen, bewegende platforms, dubbele sprongen en snelle obstakels. Gebruik de vlaggen en kies je moment. Muurklimmen helpt je bij de randen: druk Q dicht bij een platformrand en spring nogmaals voor één reddingssprong.',
+  20: 'Gammele stammen herken je aan hun barsten en aftelklok. Eén seconde na je eerste landing vallen ze omlaag (1,5 seconde met gekochte hulp). De veilige vlagplatforms blijven staan. Dit parcours combineert alles: kleine landingen, bewegende platforms, dubbele sprongen en snelle obstakels. Gebruik de vlaggen en kies je moment. Muurklimmen helpt je bij de randen: druk Q dicht bij een platformrand en spring nogmaals voor één reddingssprong.',
   22: 'Knaagtand vecht in drie fases. Lok hem naar het midden van de arena: langs de rand kan hij buiten je vangbereik uitlopen. Vang hem zes keer met F na zijn sprint. Elke tweede vangst maakt hem sneller en roept een extra wachter op. Spring over rode sprintbanen. De drie koperen vallen geven elk één keer per poging een langer vangmoment als je hem erdoorheen lokt.',
-  23: 'Klim langs tandwielen en slingerende gewichten. Gebruik de dubbele sprong. Druk Q dicht bij een platformrand en spring nogmaals voor één reddingssprong met je muurklimvaardigheid. De toren heeft vier veilige tussenstations. Het uurwerk wacht niet op overhaaste katten.',
-  24: 'De Grote Pieper vlucht over de klokbalken. Houd zijn schaduw achter je, neem de hoge afsnijroute en bereik het laatste balkon. Daar vang je hem met F, na zijn korte omkeer. Eén laatste sprong, één laatste muis!',
+  23: 'Je moet iedere genummerde laag gebruiken en echt op de bovenste laag landen. Ook met muurklimmen kun je geen laag overslaan. Klim langs tandwielen en slingerende gewichten. Gebruik de dubbele sprong. Druk Q dicht bij een platformrand en spring nogmaals voor één reddingssprong met je muurklimvaardigheid. De toren heeft vier veilige tussenstations. Het uurwerk wacht niet op overhaaste katten.',
+  24: 'Houd Shift of de sprintknop vast: gewoon lopen is te langzaam voor de rode laser. Die start zodra je horizontaal beweegt. Gammele stammen vallen één seconde na je landing en vleermuizen kruisen je sprongen. De Grote Pieper vlucht over de klokbalken. Houd zijn schaduw achter je, neem de hoge afsnijroute en bereik het laatste balkon. Daar vang je hem met F, na zijn korte omkeer. Eén laatste sprong, één laatste muis!',
 };
 
 /** Hosts reusable action rules; puzzle content stays in the DOM puzzle module. */
@@ -98,6 +101,9 @@ export class CampaignScene extends Phaser.Scene {
   wallRescueUsed = false;
   savedCheckpoint = 0;
   platformArt: Phaser.GameObjects.Image[] = [];
+  platformLabels: (Phaser.GameObjects.Text | undefined)[] = [];
+  chaseStarted = false;
+  highestLayer = 0;
   walkerArt: Phaser.GameObjects.Image[] = [];
   batArt: Phaser.GameObjects.Image[] = [];
   bindings: { name: string; fn: EventListener }[] = [];
@@ -135,6 +141,9 @@ export class CampaignScene extends Phaser.Scene {
     this.enemies = [];
     this.fish = [];
     this.platformArt = [];
+    this.platformLabels = [];
+    this.chaseStarted = false;
+    this.highestLayer = 0;
     this.walkerArt = [];
     this.batArt = [];
     this.bindings = [];
@@ -249,7 +258,9 @@ export class CampaignScene extends Phaser.Scene {
     this.x = this.runner.x;
     this.y = this.runner.y;
     this.hero.setPosition(this.x, this.y);
-    this.ghost = this.level.start.x - 420;
+    this.ghost = this.runner.x - platformChaseGap(this.id);
+    this.chaseStarted = this.id !== 24;
+    this.highestLayer = this.savedCheckpoint;
     for (const p of this.level.platforms.filter((p) => p.checkpoint)) {
       this.add
         .image(p.x - 35, p.y - 29, 'props', 4)
@@ -269,7 +280,7 @@ export class CampaignScene extends Phaser.Scene {
         .setDepth(70);
       this.targets.push({ x: goal.x, y: goal.y, sprite, found: false });
     }
-    if ([8, 9].includes(this.id)) {
+    if ([8, 9, 18, 20, 23, 24].includes(this.id)) {
       this.platformArt = this.level.platforms.map((p, i) =>
         this.add
           .image(p.x, p.y + 16, 'trialCreatures', this.id === 9 && i % 2 === 0 ? 3 : 2)
@@ -277,6 +288,20 @@ export class CampaignScene extends Phaser.Scene {
           .setDepth(20),
       );
     }
+    this.platformLabels = this.level.platforms.map((p, i) =>
+      p.crumbleAfter || [18, 23].includes(this.id)
+        ? this.add
+            .text(p.x, p.y - 24, p.crumbleAfter ? '1,0 s' : `Laag ${i + 1}`, {
+              fontFamily: 'DM Sans',
+              fontSize: '14px',
+              color: '#fff8dc',
+              stroke: '#493c2a',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5)
+            .setDepth(50)
+        : undefined,
+    );
     this.walkerArt = (this.level.walkers || []).map(() =>
       this.add.image(0, 0, 'sprites', 7).setDisplaySize(76, 76).setOrigin(0.5, 0.85).setDepth(65),
     );
@@ -419,18 +444,22 @@ export class CampaignScene extends Phaser.Scene {
     const level = this.level!,
       runner = this.runner!;
     const falls = runner.falls;
-    const jump = controls.take('jump');
+    const recovering = this.id === 24 && runner.invulnerable > 0.9;
+    const jump = controls.take('jump') && !recovering;
     if (jump) audio.play('jump');
     if (
       controls.take('special') &&
       !this.wallRescueUsed &&
       store.data.skills.wallClimb &&
       runner.jumps >= 2 &&
-      level.platforms.some(
-        (p) =>
-          Math.abs(runner.x - platformPosition(p, runner.elapsed).x) < p.width / 2 + 35 &&
-          Math.abs(runner.y - p.y) < 140,
-      )
+      level.platforms.some((p, i) => {
+        const at = platformRuntime(p, i, runner, helped);
+        return (
+          !at.falling &&
+          Math.abs(runner.x - at.x) < p.width / 2 + 35 &&
+          Math.abs(runner.y - at.y) < 140
+        );
+      })
     ) {
       runner.jumps = 1;
       this.wallRescueUsed = true;
@@ -439,11 +468,14 @@ export class CampaignScene extends Phaser.Scene {
     advanceRunner(
       runner,
       level,
-      { x: controls.vector.x, sprint: controls.sprint, jump },
+      { x: recovering ? 0 : controls.vector.x, sprint: controls.sprint, jump },
       dt,
       helped,
     );
-    if (runner.grounded >= 0) this.wallRescueUsed = false;
+    if (runner.grounded >= 0) {
+      this.wallRescueUsed = false;
+      this.highestLayer = Math.max(this.highestLayer, runner.grounded);
+    }
     if (runner.checkpoint !== this.savedCheckpoint) {
       this.savedCheckpoint = runner.checkpoint;
       store.change((s) => {
@@ -456,11 +488,21 @@ export class CampaignScene extends Phaser.Scene {
       .setFrame(runner.grounded < 0 ? 4 : Math.abs(runner.vx) > 20 ? 1 : 0)
       .setFlipX(runner.vx < -5);
     this.shadow.setVisible(runner.grounded >= 0);
-    if (runner.falls > falls) this.damage(false);
+    if (runner.falls > falls) {
+      this.damage(false);
+      if (this.id === 24) {
+        this.ghost = runner.x - platformChaseGap(this.id, true);
+        this.chaseStarted = false;
+      }
+    }
     const sectionDeadline = level.timeLimit * (helped ? 1.5 : 1);
     if (this.elapsed > sectionDeadline) {
       this.elapsed = 0;
       resetRunner(runner, level);
+      if (this.id === 24) {
+        this.ghost = runner.x - platformChaseGap(this.id, true);
+        this.chaseStarted = false;
+      }
       this.damage(false);
       emit('toast', 'De klok liep af. Je laatste vlag blijft bewaard.');
     }
@@ -468,12 +510,38 @@ export class CampaignScene extends Phaser.Scene {
     g.clear();
     for (let i = 0; i < level.platforms.length; i++) {
       const p = level.platforms[i],
-        at = platformPosition(p, runner.elapsed);
+        at = platformRuntime(p, i, runner, helped);
+      const duration = (p.crumbleAfter || 1) * (helped ? 1.5 : 1);
+      const wobble =
+        p.crumbleAfter && at.remaining !== null && !at.falling && !store.data.settings.reducedMotion
+          ? Math.sin(runner.elapsed * 40) * (1 - at.remaining / duration) * 5
+          : 0;
+      const label = this.platformLabels[i];
+      if (label)
+        label
+          .setPosition(at.x, at.y - 24)
+          .setVisible(!at.falling)
+          .setText(
+            p.crumbleAfter
+              ? `${(at.remaining ?? duration).toFixed(1).replace('.', ',')} s`
+              : `Laag ${i + 1}`,
+          );
       if (this.platformArt[i]) {
-        this.platformArt[i].setPosition(at.x, at.y + 16);
+        this.platformArt[i]
+          .setPosition(at.x, at.y + 16)
+          .setAngle(wobble)
+          .setAlpha(at.falling ? 0.6 : 1)
+          .setVisible(at.y < level.height + 300)
+          .setTint(
+            p.crumbleAfter
+              ? at.remaining !== null && at.remaining < 0.35
+                ? 0xffa07a
+                : 0xe9c999
+              : 0xffffff,
+          );
         // A thin deck edge makes the exact landing surface readable.
         g.lineStyle(4, this.id === 8 ? 0xa9bb79 : 0xe1bd83, 1);
-        g.lineBetween(at.x - p.width / 2, at.y, at.x + p.width / 2, at.y);
+        if (!at.falling) g.lineBetween(at.x - p.width / 2, at.y, at.x + p.width / 2, at.y);
       } else {
         g.fillStyle(0x67503b, 1);
         g.fillRoundedRect(at.x - p.width / 2, at.y, p.width, 27, 8);
@@ -482,6 +550,15 @@ export class CampaignScene extends Phaser.Scene {
         g.lineStyle(1, 0xe9c89b, 0.4);
         for (let xx = at.x - p.width / 2 + 18; xx < at.x + p.width / 2; xx += 24)
           g.lineBetween(xx, at.y + 10, xx, at.y + 24);
+      }
+      if (p.crumbleAfter) {
+        g.lineStyle(2, 0x68432e, 0.9);
+        g.beginPath();
+        g.moveTo(at.x - 9, at.y + 4);
+        g.lineTo(at.x + 3, at.y + 12);
+        g.lineTo(at.x - 4, at.y + 20);
+        g.lineTo(at.x + 8, at.y + 27);
+        g.strokePath();
       }
       if (p.checkpoint && runner.checkpoint === i) {
         g.lineStyle(3, 0xf7de91, 0.8);
@@ -512,14 +589,22 @@ export class CampaignScene extends Phaser.Scene {
     });
     if ([8, 24].includes(this.id)) {
       const chaseSpeed = platformChaseSpeed(this.id, helped);
-      this.ghost += chaseSpeed * dt;
+      if (
+        this.id === 24 &&
+        !recovering &&
+        runner.falls === falls &&
+        Math.abs(controls.vector.x) > 0.05
+      )
+        this.chaseStarted = true;
+      if (this.chaseStarted) this.ghost += chaseSpeed * dt;
       g.fillStyle(0xa05348, 0.2);
       g.fillRect(this.ghost - 600, 0, 600, level.height);
       g.lineStyle(5, 0xcf6956, 0.8);
       g.lineBetween(this.ghost, 0, this.ghost, level.height);
-      if (this.ghost > runner.x + 50) {
+      if (platformChaseCaught(this.id, runner.x, this.ghost)) {
         resetRunner(runner, level);
-        this.ghost = runner.x - 450;
+        this.ghost = runner.x - platformChaseGap(this.id, true);
+        if (this.id === 24) this.chaseStarted = false;
         this.damage(false);
         emit('toast', 'De muizen haalden je in. Vertrek weer vanaf de vlag.');
       }
@@ -862,7 +947,7 @@ export class CampaignScene extends Phaser.Scene {
       detail = 'Druk op E of gebruik de startknop om de puzzel te openen.';
     else if (this.kind === 'platform' && this.runner && this.level) {
       const index = this.runner.checkpoint;
-      detail = `${this.id === 19 ? `Proef ${Math.min(9, Math.floor(index / 3) + 1)} van 9 · ` : ''}Vlag ${Math.floor(index / (this.id === 18 || this.id === 23 ? 4 : 3)) + 1} · ${Math.max(0, Math.ceil(this.level.timeLimit * (helped ? 1.5 : 1) - this.elapsed))} sec · ${this.runner.falls} ${this.runner.falls === 1 ? 'misstap' : 'misstappen'}`;
+      detail = `${this.id === 19 ? `Proef ${Math.min(9, Math.floor(index / 3) + 1)} van 9 · ` : ''}Vlag ${Math.floor(index / ([18, 23, 24].includes(this.id) ? 4 : 3)) + 1} · ${Math.max(0, Math.ceil(this.level.timeLimit * (helped ? 1.5 : 1) - this.elapsed))} sec · ${this.runner.falls} ${this.runner.falls === 1 ? 'misstap' : 'misstappen'}${[18, 23].includes(this.id) ? ` · laag ${this.highestLayer + 1}/${this.level.platforms.length}` : this.id === 24 ? ' · Sprint nodig!' : ''}`;
     } else if (this.kind === 'stealth')
       detail = `Geluid: ${Math.round(this.noise)}% · ${this.warningText}`;
     else if (this.kind === 'intercept')
@@ -879,7 +964,7 @@ export class CampaignScene extends Phaser.Scene {
       detail = `Golf ${this.wave} / 3 · nog ${this.enemies.filter((e) => e.alive).length} muizen`;
     emit(
       'challenge-hud',
-      `<strong>${name}</strong><p>${detail}</p><small>${helped ? 'Gekochte hulp actief' : 'Hulp en hints: open je inventaris met I'}</small>`,
+      `<strong>${name}</strong><p class="${this.kind === 'platform' ? 'platform-status' : ''}">${detail}</p><small>${helped ? 'Gekochte hulp actief' : 'Hulp en hints: open je inventaris met I'}</small>`,
     );
   }
   publishMap() {

@@ -23,6 +23,7 @@ async function seed(id, finished = false) {
       const { store, freshSave, validateSave } = await import('/src/state.ts');
       const s = freshSave();
       s.introSeen = true;
+      s.interludes.completed = ['crane', 'warehouse', 'mirrors', 'factory'];
       s.completed = Array.from({ length: finished ? 24 : id - 1 }, (_, i) => i + 1);
       s.chapter = id <= 8 ? 1 : id <= 13 ? 2 : id <= 18 ? 3 : id <= 22 ? 4 : 5;
       s.fish = 12;

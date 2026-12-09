@@ -46,7 +46,9 @@ try {
   await page.getByRole('button', { name: 'Begin de jacht', exact: true }).click();
   await page.evaluate(() => document.fonts.ready);
   await page.keyboard.down('a');
-  await page.waitForTimeout(1400);
+  await page.waitForFunction(() =>
+    document.querySelector('#interact-prompt')?.textContent.includes('Groen blad'),
+  );
   await page.keyboard.up('a');
   await page.keyboard.press('e');
   await page.getByRole('heading', { name: 'Groen blad', exact: true }).waitFor();
@@ -110,6 +112,49 @@ try {
     fullPage: true,
     animations: 'disabled',
   });
+  // Missing extras are inserted at their actual saved main-route checkpoint.
+  for (const [completed, chapter, board] of [
+    [9, 2, 'crane'],
+    [11, 2, 'warehouse'],
+    [14, 3, 'mirror'],
+    [21, 4, 'factory'],
+  ]) {
+    await page.evaluate(
+      ({ completed, chapter }) => {
+        const key = 'sander-kat.avontuur.v1';
+        const saved = JSON.parse(localStorage.getItem(key));
+        saved.completed = Array.from({ length: completed }, (_, i) => i + 1);
+        saved.chapter = chapter;
+        localStorage.setItem(key, JSON.stringify(saved));
+      },
+      { completed, chapter },
+    );
+    await page.reload();
+    if (board === 'crane') {
+      await page.getByRole('button', { name: 'Aan de kraan', exact: true }).click();
+      assert.match(await page.locator('#challenge-hud').textContent(), /Vracht 0 \/ 4/);
+    } else {
+      await page.locator(`#${board}-board`).waitFor();
+      await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
+      await page.keyboard.press('e');
+      await page.locator(`#${board}-board`).waitFor();
+      assert.match(
+        await page.locator('.interlude-art').evaluate((el) => getComputedStyle(el).backgroundImage),
+        /^url\("?data:image\/png/,
+      );
+    }
+  }
+  await page.screenshot({ path: `${output}/sander-kat-standalone-extras.png`, fullPage: true });
+  await page.keyboard.press('Control+Shift+D');
+  assert.equal(await page.locator('#admin-challenge option').count(), 28);
+  await page.locator('#admin-challenge').selectOption('warehouse');
+  await page.locator('#admin-start').click();
+  await page.locator('#warehouse-board').waitFor();
+  await page.keyboard.press('Control+Shift+D');
+  await page.locator('#admin-challenge').selectOption('23');
+  await page.locator('#admin-start').click();
+  await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
+  assert.match(await page.locator('#challenge-hud').textContent(), /Klokkentoren/);
   assert.deepEqual(errors, [], errors.join('\n'));
   assert.deepEqual(
     externalRequests.filter((request) => request !== url),
@@ -117,7 +162,7 @@ try {
     'De zelfstandige game mag geen externe assets of diensten opvragen.',
   );
   console.log(
-    `Zelfstandig HTML-bestand getest via ${server ? 'interne HTTP-testserver (file:// niet getest)' : 'file://'}: starten, bewegen, spoor vinden, save/herladen, dagboek, de nieuwe bosregio en het opnieuw openen/besturen van het doolhof en de nieuwe havenproef werken. Geen externe assets of diensten. Bestand: ${fileURLToPath(file)}`,
+    `Zelfstandig HTML-bestand getest via ${server ? 'interne HTTP-testserver (file:// niet getest)' : 'file://'}: eerste spoor/save, bos, doolhofbesturing, haven en alle vier extra proeven starten; puzzels heropenen met E. Geen externe assets of diensten. Bestand: ${fileURLToPath(file)}`,
   );
 } finally {
   await browser.close();
