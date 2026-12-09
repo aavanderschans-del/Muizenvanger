@@ -2474,3 +2474,22 @@ input[type='range'] {
 .maze-rules summary {
   cursor: pointer;
 }
+
+.is-diving .health-hud #hearts,
+.is-diving .health-hud .hud-divider {
+  display: none;
+}
+
+@media (max-width: 650px) {
+  .is-dark-hunt .challenge-hud {
+    top: 10px;
+    left: auto;
+    right: 10px;
+    transform: none;
+    width: calc(100% - 190px);
+    padding: 7px;
+  }
+  .is-dark-hunt .challenge-hud small {
+    display: none;
+  }
+}

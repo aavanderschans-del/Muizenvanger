@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { ensureTestServer } from './test-server.mjs';
 import { mkdir } from 'node:fs/promises';
 import { PUZZLES } from '../src/puzzles.ts';
+import { platformWalkerPosition, platformPosition } from '../src/platform.ts';
 const url = process.env.SANDER_URL || 'http://127.0.0.1:3000';
 const stop = await ensureTestServer(url);
 const browser = await chromium.launch({
@@ -65,7 +66,9 @@ try {
     let next = 1,
       falls = 0,
       pauseUntil = 0,
-      steps = 0;
+      steps = 0,
+      landingTarget = -1,
+      landingOffset = 0;
     const deadline = Date.now() + 240000;
     while (Date.now() < deadline) {
       const s = await read();
@@ -89,6 +92,16 @@ try {
       const p = l.platforms[next],
         wave = Math.sin((r.elapsed / (p.period || 4)) * Math.PI * 2 + (p.phase || 0)),
         at = { x: p.x + (p.moveX || 0) * wave, y: p.y + (p.moveY || 0) * wave };
+      if (landingTarget !== next) {
+        landingTarget = next;
+        const walker = l.walkers?.find((w) => w.platform === next);
+        if (walker) {
+          const future = platformPosition(p, r.elapsed + 0.9),
+            mouse = platformWalkerPosition(walker, l, r.elapsed + 0.9, false);
+          landingOffset = (mouse.x >= future.x ? -1 : 1) * (p.width / 2 - 25);
+        } else landingOffset = 0;
+      }
+      at.x += landingOffset;
       const dx = at.x - r.x,
         dir = Math.sign(dx);
       let jump = false;
@@ -96,7 +109,12 @@ try {
         const g = l.platforms[r.grounded],
           w = Math.sin((r.elapsed / (g.period || 4)) * Math.PI * 2 + (g.phase || 0)),
           edge = g.x + (g.moveX || 0) * w + dir * (g.width / 2 - 28);
-        if (Math.abs(r.x - edge) < 22 || Math.sign(edge - r.x) !== dir) jump = true;
+        if (
+          l.walkers?.some((w) => w.platform === r.grounded) ||
+          Math.abs(r.x - edge) < 22 ||
+          Math.sign(edge - r.x) !== dir
+        )
+          jump = true;
       } else if (
         l.doubleJump &&
         r.jumps === 1 &&

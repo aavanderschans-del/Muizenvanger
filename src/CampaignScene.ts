@@ -9,6 +9,8 @@ import {
   advanceRunner,
   resetRunner,
   platformPosition,
+  platformWalkerPosition,
+  platformChaseSpeed,
   type PlatformLevel,
   type Runner,
 } from './platform';
@@ -35,12 +37,12 @@ const PLATFORM_IDS = new Set([5, 8, 9, 18, 19, 20, 23, 24]);
 const INSTRUCTIONS: Record<number, string> = {
   5: 'Een echt springparcours! Loop met A/D of de joystick, spring met spatie en sprint met Shift. Spring over de gaten en wacht tot de slingerende obstakels voorbij zijn. Gele vlaggen bewaren je plek. Eerst leer je het met één sprong; de dubbele sprong verdien je aan de overkant.',
   6: 'De hond slaapt licht. Loop naar de vlag rechtsboven. Bewegen maakt geluid; sprinten maakt veel meer geluid. Houd C of Ctrl vast om te sluipen, of beweeg de joystick voorzichtig. Tijdens de luisterfase moet je stilstaan. Laat de geluidsmeter zakken voordat je verdergaat.',
-  8: 'Victor neemt de hoge route. Blijf zijn schaduw voor en gebruik je dubbele sprong: druk tijdens je sprong nogmaals op spatie. Aan het einde moet je Victor met F vangen. Hij blijft daar heen en weer rennen, dus snijd zijn bocht af.',
-  9: 'Spring van boot naar boot. De boten deinen en schuiven: kijk eerst waar je gaat landen. Spatie tweemaal geeft een dubbele sprong. Een gele vlag is een checkpoint. Het water vergeeft een misstap; je probeert het vanaf de laatste vlag opnieuw.',
+  8: 'De rode achtervolgingslijn is sneller. Sommige boomstammen liggen te hoog voor één sprong: gebruik verplicht je tweede sprong. Meer stammen schuiven heen en weer. Victor neemt de hoge route. Blijf zijn schaduw voor en gebruik je dubbele sprong: druk tijdens je sprong nogmaals op spatie. Aan het einde moet je Victor met F vangen. Hij blijft daar heen en weer rennen, dus snijd zijn bocht af.',
+  9: 'Muizen patrouilleren op de stammen en vleermuizen kruisen je sprong. Spring over de muizen heen en wacht op een vrije aanvliegroute. Spring van boot naar boot. De boten deinen en schuiven: kijk eerst waar je gaat landen. Spatie tweemaal geeft een dubbele sprong. Een gele vlag is een checkpoint. Het water vergeeft een misstap; je probeert het vanaf de laatste vlag opnieuw.',
   10: 'Vang de vier visdieven met F als je dichtbij bent. Ze maken een schijnbeweging, sprinten langs je heen en komen even op adem. Hun rode sprintbaan doet pijn: spring eroverheen en vang ze tijdens hun herstel.',
-  12: 'Sander duikt! Stuur met A/D of de joystick tussen de balken door en verzamel minstens vijf gouden alfabetstukjes. Spatie remt je val kort af. De gele tussenstations bewaren je hoogte. Onderin moet je vijf stukjes hebben om het alfabet te lezen.',
+  12: 'Sander duikt! Stuur met A/D of de joystick tussen de balken door en verzamel minstens vijf gouden alfabetstukjes. Spatie remt je val kort af. Raak je een balk, dan begint de hele duik opnieuw en verlies je alle alfabetstukjes van die poging. Je moet foutloos beneden aankomen met minstens vijf stukjes.',
   13: 'Simon stuurt drie golven muizen op je af. Rode banen kondigen hun sprint aan. Spring om botsingen te ontwijken en gebruik F van dichtbij wanneer een muis op adem komt. Na iedere golf herstel je één hartje.',
-  14: 'Er liggen vier lichtgevende tekens in de duisternis. Q geeft drie seconden nachtzicht; daarna moet het even opladen. Zoek elk teken en onderzoek het met E. De patrouillemuizen blijven gevaarlijk. Onthoud de plekken terwijl je nachtzicht oplaadt.',
+  14: 'Vang de vier muizen in het donker. Q geeft drie seconden nachtzicht; daarna moet het even opladen. Ga naast een muis staan en druk op F, of gebruik de vangknop op het scherm. Ook een lopende muis kun je van dichtbij vangen. Hun sprint blijft gevaarlijk.',
   16: 'De rollen zijn omgedraaid. Lok drie muizen in de koperen vallen. Ga achter een val staan, wacht op de rode sprintbaan en spring opzij zodra de muis aanvalt. F houdt een muis kort bezig, maar alleen de vallen rekenen hem in.',
   18: 'Ontsnap via de smalle richels omhoog. Je dubbele sprong is onmisbaar. De gele vlaggen zijn veilige rustplaatsen. Ontwijk de wachtende muizen en bereik het luik bovenaan. Daar leer je muurklimmen voor de laatste gebieden.',
   19: 'Negen korte hindernissen achter elkaar: elke derde landing is een aparte proef en een checkpoint. Spring, rem en wacht op het juiste moment. Je mag iedere mislukte proef opnieuw doen zonder de vorige acht te verliezen. De klok blijft wel meetellen.',
@@ -89,12 +91,15 @@ export class CampaignScene extends Phaser.Scene {
   nightUntil = 0;
   nightReady = 0;
   diveTokens = 0;
-  diveCheckpoint = 0;
+  diveFailures = 0;
   diverBrake = 0;
   ghost = 0;
   warningText = '';
   wallRescueUsed = false;
   savedCheckpoint = 0;
+  platformArt: Phaser.GameObjects.Image[] = [];
+  walkerArt: Phaser.GameObjects.Image[] = [];
+  batArt: Phaser.GameObjects.Image[] = [];
   bindings: { name: string; fn: EventListener }[] = [];
   constructor() {
     super('campaign');
@@ -120,13 +125,7 @@ export class CampaignScene extends Phaser.Scene {
                   : 'arena';
     this.clock = this.elapsed = this.invulnerable = this.jumpUntil = 0;
     this.lastJump = this.lastAttack = -10;
-    this.noise =
-      this.caught =
-      this.wave =
-      this.bossHits =
-      this.diveTokens =
-      this.diveCheckpoint =
-        0;
+    this.noise = this.caught = this.wave = this.bossHits = this.diveTokens = this.diveFailures = 0;
     this.completed = false;
     this.nightUntil = this.nightReady = this.lastHud = this.diverBrake = 0;
     this.runner = undefined;
@@ -135,6 +134,9 @@ export class CampaignScene extends Phaser.Scene {
     this.targets = [];
     this.enemies = [];
     this.fish = [];
+    this.platformArt = [];
+    this.walkerArt = [];
+    this.batArt = [];
     this.bindings = [];
     this.checkpoint = { x: 170, y: 720 };
     this.x = 170;
@@ -147,6 +149,8 @@ export class CampaignScene extends Phaser.Scene {
     document.querySelector('.game-frame')!.classList.remove('is-balancing');
     document.querySelector('[data-action="interact"]')!.setAttribute('aria-label', 'Onderzoeken');
     document.querySelector('.game-frame')!.classList.add('is-campaign');
+    document.querySelector('.game-frame')!.classList.toggle('is-diving', this.kind === 'dive');
+    document.querySelector('.game-frame')!.classList.toggle('is-dark-hunt', this.kind === 'dark');
     emit('campaign-active', this.id);
     emit(
       'prompt',
@@ -184,7 +188,9 @@ export class CampaignScene extends Phaser.Scene {
       this.bindings.forEach(({ name, fn }) => events.removeEventListener(name, fn));
       store.removeEventListener('reset', reset);
       this.scale.off(Phaser.Scale.Events.RESIZE, this.configureCamera, this);
-      document.querySelector('.game-frame')?.classList.remove('is-campaign');
+      document
+        .querySelector('.game-frame')
+        ?.classList.remove('is-campaign', 'is-diving', 'is-dark-hunt');
       emit('challenge-hud', null);
       emit('prompt', '');
     });
@@ -263,6 +269,20 @@ export class CampaignScene extends Phaser.Scene {
         .setDepth(70);
       this.targets.push({ x: goal.x, y: goal.y, sprite, found: false });
     }
+    if ([8, 9].includes(this.id)) {
+      this.platformArt = this.level.platforms.map((p, i) =>
+        this.add
+          .image(p.x, p.y + 16, 'trialCreatures', this.id === 9 && i % 2 === 0 ? 3 : 2)
+          .setDisplaySize(p.width + 28, 110)
+          .setDepth(20),
+      );
+    }
+    this.walkerArt = (this.level.walkers || []).map(() =>
+      this.add.image(0, 0, 'sprites', 7).setDisplaySize(76, 76).setOrigin(0.5, 0.85).setDepth(65),
+    );
+    this.batArt = (this.level.bats || []).map(() =>
+      this.add.image(0, 0, 'trialCreatures', 0).setDisplaySize(88, 76).setDepth(75),
+    );
     this.addRegionFish([
       { x: this.level.platforms[2].x, y: this.level.platforms[2].y - 40 },
       { x: this.level.platforms[8].x, y: this.level.platforms[8].y - 50 },
@@ -298,22 +318,7 @@ export class CampaignScene extends Phaser.Scene {
         g.lineBetween(trap.x, trap.y - 22, trap.x, trap.y + 22);
       });
     }
-    if (this.kind === 'dark') {
-      this.spawnWave(2);
-      for (const [x, y] of [
-        [420, 335],
-        [1190, 380],
-        [1100, 735],
-        [640, 690],
-      ]) {
-        this.targets.push({
-          x,
-          y,
-          found: false,
-          sprite: this.add.image(x, y, 'sprites', 17).setDisplaySize(72, 72).setDepth(35),
-        });
-      }
-    }
+    if (this.kind === 'dark') this.spawnWave(4);
   }
   setupDive() {
     this.x = 768;
@@ -333,8 +338,6 @@ export class CampaignScene extends Phaser.Scene {
       { x: 760, y: 820 },
       { x: 620, y: 2900 },
     ]);
-    for (const y of [1250, 2450, 3650])
-      this.add.image(768, y, 'props', 4).setDisplaySize(100, 100).setDepth(20);
   }
   addRegionFish(positions: { x: number; y: number }[]) {
     const chapter = challengeChapter(this.id);
@@ -466,13 +469,20 @@ export class CampaignScene extends Phaser.Scene {
     for (let i = 0; i < level.platforms.length; i++) {
       const p = level.platforms[i],
         at = platformPosition(p, runner.elapsed);
-      g.fillStyle(this.id === 9 ? 0x725336 : 0x67503b, 1);
-      g.fillRoundedRect(at.x - p.width / 2, at.y, p.width, 27, 8);
-      g.fillStyle(this.id === 9 ? 0xd5a66b : 0x91a36a, 1);
-      g.fillRoundedRect(at.x - p.width / 2, at.y, p.width, 9, 4);
-      g.lineStyle(1, 0xe9c89b, 0.4);
-      for (let xx = at.x - p.width / 2 + 18; xx < at.x + p.width / 2; xx += 24)
-        g.lineBetween(xx, at.y + 10, xx, at.y + 24);
+      if (this.platformArt[i]) {
+        this.platformArt[i].setPosition(at.x, at.y + 16);
+        // A thin deck edge makes the exact landing surface readable.
+        g.lineStyle(4, this.id === 8 ? 0xa9bb79 : 0xe1bd83, 1);
+        g.lineBetween(at.x - p.width / 2, at.y, at.x + p.width / 2, at.y);
+      } else {
+        g.fillStyle(0x67503b, 1);
+        g.fillRoundedRect(at.x - p.width / 2, at.y, p.width, 27, 8);
+        g.fillStyle(0x91a36a, 1);
+        g.fillRoundedRect(at.x - p.width / 2, at.y, p.width, 9, 4);
+        g.lineStyle(1, 0xe9c89b, 0.4);
+        for (let xx = at.x - p.width / 2 + 18; xx < at.x + p.width / 2; xx += 24)
+          g.lineBetween(xx, at.y + 10, xx, at.y + 24);
+      }
       if (p.checkpoint && runner.checkpoint === i) {
         g.lineStyle(3, 0xf7de91, 0.8);
         g.strokeRoundedRect(at.x - p.width / 2, at.y - 3, p.width, 34, 8);
@@ -487,8 +497,21 @@ export class CampaignScene extends Phaser.Scene {
       g.lineStyle(4, 0xf0c294, 1);
       g.strokeCircle(at.x, at.y, h.radius - 6);
     }
+    (level.walkers || []).forEach((walker, i) => {
+      const at = platformWalkerPosition(walker, level, runner.elapsed, helped),
+        art = this.walkerArt[i];
+      art.setFlipX(at.x < art.x).setPosition(at.x, at.y + 24);
+    });
+    (level.bats || []).forEach((bat, i) => {
+      const at = platformPosition(bat, runner.elapsed * (helped ? 0.7 : 1)),
+        art = this.batArt[i];
+      art
+        .setFlipX(at.x > art.x)
+        .setPosition(at.x, at.y)
+        .setFrame(store.data.settings.reducedMotion ? 0 : Math.floor(runner.elapsed * 7) % 2);
+    });
     if ([8, 24].includes(this.id)) {
-      const chaseSpeed = (this.id === 24 ? 184 : 165) * (helped ? 0.75 : 1);
+      const chaseSpeed = platformChaseSpeed(this.id, helped);
       this.ghost += chaseSpeed * dt;
       g.fillStyle(0xa05348, 0.2);
       g.fillRect(this.ghost - 600, 0, 600, level.height);
@@ -529,7 +552,9 @@ export class CampaignScene extends Phaser.Scene {
     if (this.kind === 'stealth')
       this.updateStealth(dt, helped, speed, Math.hypot(vector.x, vector.y));
     else if (this.kind === 'dark') this.updateDark(helped);
-    const attack = controls.take('attack') && this.clock - this.lastAttack > 0.38;
+    const requestedAttack =
+      controls.take('attack') || (this.kind === 'dark' && controls.take('interact'));
+    const attack = requestedAttack && this.clock - this.lastAttack > 0.38;
     if (attack) {
       this.lastAttack = this.clock;
       audio.play('attack');
@@ -537,7 +562,7 @@ export class CampaignScene extends Phaser.Scene {
       this.overlay.strokeCircle(this.x, this.y - 10, helped ? 105 : 82);
     }
     this.updateEnemies(dt, helped, attack);
-    if (this.kind === 'intercept' && this.caught >= 4) this.finish();
+    if ((this.kind === 'intercept' || this.kind === 'dark') && this.caught >= 4) this.finish();
     if (this.kind === 'traps' && this.caught >= 3) this.finish();
     if (this.kind === 'arena' && this.id !== 22 && !this.enemies.some((e) => e.alive)) {
       if (this.wave >= 3) this.finish();
@@ -587,25 +612,29 @@ export class CampaignScene extends Phaser.Scene {
     this.overlay.fillRect(0, 0, 1536, 1024);
     this.overlay.lineStyle(4, 0xc5deaa, 0.7);
     this.overlay.strokeCircle(this.x, this.y, lit ? 250 : 95);
-    let nearest: (typeof this.targets)[number] | undefined;
-    for (const target of this.targets) {
-      target.sprite.setVisible(
-        !target.found && (lit || Math.hypot(this.x - target.x, this.y - target.y) < 110),
+    for (const enemy of this.enemies) {
+      enemy.sprite.setVisible(
+        enemy.alive && (lit || Math.hypot(this.x - enemy.x, this.y - enemy.y) < 110),
       );
-      if (!target.found && Math.hypot(this.x - target.x, this.y - target.y) < 80) nearest = target;
     }
-    emit('prompt', nearest ? 'Onderzoek het teken' : '');
-    if (nearest && controls.take('interact')) {
-      nearest.found = true;
-      nearest.sprite.setVisible(false);
-      this.caught++;
-      audio.play('item');
-    }
-    if (this.caught >= 4) this.finish();
+    const nearby = this.enemies.some(
+      (enemy) =>
+        enemy.alive && Math.hypot(this.x - enemy.x, this.y - enemy.y) < (helped ? 110 : 82),
+    );
+    emit('prompt', nearby ? 'Vang de muis' : '');
   }
   updateEnemies(dt: number, helped: boolean, attack: boolean) {
     const live = this.enemies.filter((enemy) => enemy.alive);
     for (const enemy of live) {
+      // A night-hunt catch applies at the moment F is pressed, before the mouse can dash away.
+      if (
+        this.kind === 'dark' &&
+        attack &&
+        Math.hypot(this.x - enemy.x, this.y - enemy.y) < (helped ? 110 : 82)
+      ) {
+        this.capture(enemy);
+        continue;
+      }
       enemy.time -= dt;
       const boss = this.id === 22 && enemy === this.enemies[0];
       const phaseSpeed = boss ? 1 + Math.floor(this.bossHits / 2) * 0.22 : enemy.captain ? 1.15 : 1;
@@ -673,10 +702,10 @@ export class CampaignScene extends Phaser.Scene {
       if (
         attack &&
         Math.hypot(this.x - enemy.x, this.y - enemy.y) < (helped ? 110 : 82) &&
-        enemy.phase === 'rest' &&
+        (this.kind === 'dark' || enemy.phase === 'rest') &&
         (enemy.capturable || this.kind === 'traps' || this.kind === 'dark')
       ) {
-        if (this.kind === 'traps' || this.kind === 'dark') enemy.time = Math.max(enemy.time, 1.2);
+        if (this.kind === 'traps') enemy.time = Math.max(enemy.time, 1.2);
         else if (boss) {
           this.bossHits++;
           audio.play('item');
@@ -745,8 +774,12 @@ export class CampaignScene extends Phaser.Scene {
         Math.abs(this.y - y) < 35 &&
         Math.abs(this.x - safeX) > gap / 2 - 20 &&
         this.invulnerable === 0
-      )
-        this.damage();
+      ) {
+        this.restartDive(
+          'Balk geraakt. De hele duik begint opnieuw; alle alfabetstukjes zijn teruggezet.',
+        );
+        return;
+      }
     }
     this.targets.forEach((target) => {
       if (!target.found && Math.hypot(this.x - target.x, this.y - target.y) < 100) {
@@ -756,27 +789,37 @@ export class CampaignScene extends Phaser.Scene {
         audio.play('item');
       }
     });
-    const stage = Math.floor(this.y / 1200);
-    if (stage > this.diveCheckpoint) {
-      this.diveCheckpoint = stage;
-      emit('toast', 'Duikcheckpoint bereikt.');
-    }
     if (this.y > 4080) {
       if (this.diveTokens >= 5) this.finish();
-      else {
-        this.y = 100;
-        this.diveCheckpoint = 0;
-        this.diveTokens = 0;
-        this.targets.forEach((target) => {
-          target.found = false;
-          target.sprite.setVisible(true);
-        });
-        emit('toast', 'Je hebt vijf alfabetstukjes nodig. Richt je val op de gouden tekens.');
-      }
+      else
+        this.restartDive(
+          'Je hebt vijf alfabetstukjes nodig. Begin opnieuw en richt je val op de gouden tekens.',
+        );
     }
+  }
+  restartDive(message: string) {
+    this.diveFailures++;
+    this.x = 768;
+    this.y = 100;
+    this.diveTokens = 0;
+    this.diverBrake = 0;
+    this.lastJump = -10;
+    this.invulnerable = 0;
+    this.targets.forEach((target) => {
+      target.found = false;
+      target.sprite.setVisible(true);
+    });
+    this.hero.setPosition(this.x, this.y);
+    this.cameras.main.centerOn(this.x, this.y);
+    audio.play('hurt');
+    emit('toast', message);
   }
   damage(reset = true) {
     if (this.invulnerable > 0 || this.completed) return;
+    if (this.kind === 'dive') {
+      this.restartDive('De hele duik begint opnieuw; alle alfabetstukjes zijn teruggezet.');
+      return;
+    }
     this.invulnerable = 1.25;
     audio.play('hurt');
     if (!store.data.settings.reducedMotion) this.cameras.main.shake(100, 0.005);
@@ -785,13 +828,8 @@ export class CampaignScene extends Phaser.Scene {
       s.health = remaining > 0 ? remaining : 3;
     });
     if (reset) {
-      if (this.kind === 'dive') {
-        this.y = this.diveCheckpoint * 1200 + 100;
-        this.x = 768;
-      } else {
-        this.x = this.checkpoint.x;
-        this.y = this.checkpoint.y;
-      }
+      this.x = this.checkpoint.x;
+      this.y = this.checkpoint.y;
     }
     if (remaining <= 0) {
       this.noise = 0;
@@ -824,7 +862,7 @@ export class CampaignScene extends Phaser.Scene {
       detail = 'Druk op E of gebruik de startknop om de puzzel te openen.';
     else if (this.kind === 'platform' && this.runner && this.level) {
       const index = this.runner.checkpoint;
-      detail = `${this.id === 19 ? `Proef ${Math.min(9, Math.floor(index / 3) + 1)} van 9 · ` : ''}Vlag ${Math.floor(index / (this.id === 18 || this.id === 23 ? 4 : 3)) + 1} · ${Math.max(0, Math.ceil(this.level.timeLimit * (helped ? 1.5 : 1) - this.elapsed))} sec · ${this.runner.falls} misstappen`;
+      detail = `${this.id === 19 ? `Proef ${Math.min(9, Math.floor(index / 3) + 1)} van 9 · ` : ''}Vlag ${Math.floor(index / (this.id === 18 || this.id === 23 ? 4 : 3)) + 1} · ${Math.max(0, Math.ceil(this.level.timeLimit * (helped ? 1.5 : 1) - this.elapsed))} sec · ${this.runner.falls} ${this.runner.falls === 1 ? 'misstap' : 'misstappen'}`;
     } else if (this.kind === 'stealth')
       detail = `Geluid: ${Math.round(this.noise)}% · ${this.warningText}`;
     else if (this.kind === 'intercept')
@@ -832,9 +870,9 @@ export class CampaignScene extends Phaser.Scene {
     else if (this.kind === 'traps')
       detail = `Muizen in de val: ${this.caught} / 3 · lok, wacht, spring opzij`;
     else if (this.kind === 'dark')
-      detail = `Tekens: ${this.caught} / 4 · Q: ${this.clock < this.nightUntil ? 'nachtzicht actief' : this.clock < this.nightReady ? 'opladen…' : 'nachtzicht klaar'}`;
+      detail = `Muizen ${this.caught} / 4 · F vangen<br>Q: ${this.clock < this.nightUntil ? 'nachtzicht actief' : this.clock < this.nightReady ? 'opladen…' : 'nachtzicht klaar'}`;
     else if (this.kind === 'dive')
-      detail = `Alfabetstukjes: ${this.diveTokens} / 5 · spatie remt · diepte ${Math.floor(this.y / 40)}%`;
+      detail = `Foutloos · poging ${this.diveFailures + 1} · stukjes ${this.diveTokens} / 5 · spatie remt · ${Math.min(100, Math.max(0, Math.floor((this.y - 100) / 39.8)))}%`;
     else if (this.id === 22)
       detail = `Knaagtand: ${this.bossHits} / 6 · fase ${Math.min(3, Math.floor(this.bossHits / 2) + 1)}`;
     else if (this.kind === 'arena')

@@ -57,7 +57,7 @@ async function read() {
       jumpUntil: s.jumpUntil,
       lastJump: s.lastJump,
       diveTokens: s.diveTokens,
-      diveCheckpoint: s.diveCheckpoint,
+      diveFailures: s.diveFailures,
       diverBrake: s.diverBrake,
       enemies: s.enemies.map((e) => ({
         x: e.x,
@@ -232,9 +232,11 @@ try {
     14,
     async (s) => {
       if (s.clock >= s.nightReady) await page.keyboard.press('q');
-      const target = s.targets.find((t) => !t.found);
+      const target = s.enemies
+        .filter((e) => e.alive)
+        .sort((a, b) => Math.hypot(s.x - a.x, s.y - a.y) - Math.hypot(s.x - b.x, s.y - b.y))[0];
       await input(target, s);
-      if (target && Math.hypot(s.x - target.x, s.y - target.y) < 75) await page.keyboard.press('e');
+      if (target && Math.hypot(s.x - target.x, s.y - target.y) < 75) await page.keyboard.press('f');
       const threat = s.enemies.find((e) => e.alive && e.phase === 'dash');
       if (threat && s.clock - s.lastJump > 0.86) await page.keyboard.press('Space');
     },

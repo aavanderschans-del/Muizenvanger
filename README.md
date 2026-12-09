@@ -19,7 +19,7 @@ npm run build    # TypeScript-controle en productiebundel in dist/
 npm run preview  # serveer de productiebundel op poort 3000
 ```
 
-Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests hergebruiken de juiste ontwikkelserver of start en stopt een eigen lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
+Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests gebruiken een bestaande ontwikkelserver of starten en stoppen zelf een lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
 
 De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill](docs/professional-development.md) leggen de werkwijze vast. De skill is projectlokaal geplaatst; een globale gebruikersinstallatie was niet mogelijk in de alleen-lezen gebruikersmap van deze Cloudomgeving.
 
@@ -33,18 +33,22 @@ Met `npm run test:standalone` controleer je het zelfstandige bestand via een int
 
 ## De zes gebieden
 
-| Gebied             | Uitdagingen | Spelvormen                                                                                      |
-| ------------------ | ----------- | ----------------------------------------------------------------------------------------------- |
-| Dakendorp          | 1–4         | Vier kleurclues, actieve waslijn, logische kleurvolgorde, snellere Rinus                        |
-| Wilde Woud         | 5–8         | Bosparcours, sluiphond, doolhof met poorten en patrouille, Victorachtervolging                  |
-| Vissershaven       | 9–13        | Bewegende boten, vier visdieven, smokkelkrattenpuzzel, duik tussen balken, drie aanvalsgolven   |
-| Muizenlabyrint     | 14–18       | Nachtzicht, alfabetcode, muizen in vallen lokken, uitsprakenraadsel, verticale ontsnapping      |
-| Onneembare Vesting | 19–22       | Negen hindernissecties, moeilijk gecombineerd parcours, vijf schakelaars, Knaagtands drie fases |
-| Klokkentoren       | 23–24       | Verticale torenklim, laatste platformachtervolging en vangst, medaillonpuzzel                   |
+| Gebied             | Uitdagingen | Spelvormen                                                                                                        |
+| ------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| Dakendorp          | 1–4         | Vier kleurclues, actieve waslijn, logische kleurvolgorde, snellere Rinus                                          |
+| Wilde Woud         | 5–8         | Bosparcours, sluiphond, doolhof met poorten en patrouille, Victorachtervolging                                    |
+| Vissershaven       | 9–13        | Bewegende boten, vier visdieven, smokkelkrattenpuzzel, foutloze duik tussen balken, drie aanvalsgolven            |
+| Muizenlabyrint     | 14–18       | Nachtzicht en muizen vangen met F, alfabetcode, muizen in vallen lokken, uitsprakenraadsel, verticale ontsnapping |
+| Onneembare Vesting | 19–22       | Negen hindernissecties, moeilijk gecombineerd parcours, vijf schakelaars, Knaagtands drie fases                   |
+| Klokkentoren       | 23–24       | Verticale torenklim, laatste platformachtervolging en vangst, medaillonpuzzel                                     |
 
 De waslijn vraagt lopen, bijsturen en remmen, met slappe stukken en aangekondigde windstoten. Iedere helft heeft 18 seconden (28 met hulp); het rustpunt bewaart de eerste helft. Rinus heeft een snelle sprint met overshoot, een kort vangvenster en soms een aangekondigde tweede sprint. Drie lichaamstreffers kosten de poging.
 
 De platformparcoursen hebben gaten, bewegende platforms, slingerende obstakels, coyote time, checkpoints en herkansingen. Dubbele sprong volgt na proef 5, Snelle poten na 8, Nachtzicht na 13 en Muurklimmen na 18. De kaart laat vrijgespeelde proeven opnieuw bezoeken. Proef 19 bestaat uit negen opeenvolgende hindernissecties met elk een checkpoint.
+
+Victor vraagt nu op meerdere plekken verplicht een dubbele sprong; negen boomstammen bewegen heen en weer en de rode achtervolgingslijn gaat sneller. In de haven lopen vier patrouillemuizen over de platforms en vliegen drie vleermuizen door de sprongroutes. Gekochte hulp vertraagt deze vijanden en verruimt landingen.
+
+De grote duik moet foutloos: elke balkbotsing herstart de volledige poging en zet alle alfabetstukjes terug. Dit geldt ook met hulp. In het donker zoek je met Q vier muizen en vang je ze van dichtbij met F of de vangknop, ook als ze bewegen.
 
 ## Visjes, hulp en eindscore
 

@@ -18,9 +18,17 @@ export interface PlatformHazard {
   period?: number;
   phase?: number;
 }
+export interface PlatformWalker {
+  platform: number;
+  speed: number;
+  radius: number;
+  phase?: number;
+}
 export interface PlatformLevel {
   platforms: Platform[];
   hazards: PlatformHazard[];
+  walkers?: PlatformWalker[];
+  bats?: PlatformHazard[];
   start: { x: number; y: number };
   goal: { x: number; y: number };
   width: number;
@@ -51,6 +59,25 @@ export const PLATFORM_PHYSICS = { gravity: 1760, jump: 650, walk: 255, sprint: 3
 export function platformPosition(p: Platform | PlatformHazard, seconds: number) {
   const wave = Math.sin((seconds / (p.period || 4)) * Math.PI * 2 + (p.phase || 0));
   return { x: p.x + (p.moveX || 0) * wave, y: p.y + (p.moveY || 0) * wave };
+}
+/** Patrol feet follow their log exactly; paid help slows only the patrol. */
+export function platformWalkerPosition(
+  walker: PlatformWalker,
+  level: PlatformLevel,
+  seconds: number,
+  assisted = false,
+) {
+  const platform = level.platforms[walker.platform];
+  const base = platformPosition(platform, seconds);
+  const span = Math.max(12, platform.width / 2 - walker.radius - 8);
+  const distance = seconds * walker.speed * (assisted ? 0.65 : 1) + (walker.phase || 0) * span;
+  const cycle = ((distance % (span * 4)) + span * 4) % (span * 4);
+  const offset = cycle < span * 2 ? cycle - span : span * 3 - cycle;
+  return { x: base.x + offset, y: base.y - 24 };
+}
+export function platformChaseSpeed(id: number, assisted = false) {
+  if (id === 8) return assisted ? 145 : 190;
+  return assisted ? 138 : 184;
 }
 export function createRunner(level: PlatformLevel): Runner {
   return {
@@ -140,10 +167,14 @@ export function advanceRunner(
     }
     const collision =
       runner.invulnerable === 0 &&
-      level.hazards.some((h) => {
+      ([...level.hazards, ...(level.bats || [])].some((h) => {
         const at = platformPosition(h, runner.elapsed * (assisted ? 0.7 : 1));
         return Math.hypot(runner.x - at.x, runner.y - 28 - at.y) < h.radius + 20;
-      });
+      }) ||
+        (level.walkers || []).some((walker) => {
+          const at = platformWalkerPosition(walker, level, runner.elapsed, assisted);
+          return Math.hypot(runner.x - at.x, runner.y - 28 - at.y) < walker.radius + 20;
+        }));
     if (runner.y > level.height + 130 || collision) resetRunner(runner, level);
     runner.reached =
       Math.abs(runner.x - level.goal.x) < 70 && Math.abs(runner.y - level.goal.y) < 80;
@@ -153,6 +184,7 @@ export function advanceRunner(
 
 /** Authored jump distances stay inside the single/double-jump envelope. */
 export function campaignPlatformLevel(id: number): PlatformLevel {
+  if (id === 8 || id === 9) return forestAndHarborLevel(id);
   const vertical = id === 18 || id === 23;
   const hard = id >= 19;
   const count = id === 19 ? 28 : id === 20 ? 23 : vertical ? 18 : id === 24 ? 22 : 15;
@@ -191,15 +223,6 @@ export function campaignPlatformLevel(id: number): PlatformLevel {
       if (id === 5) {
         y = 700 - [0, 55, 105, 50, 0][i % 5];
         width = i % 3 === 0 ? 200 : 150;
-      }
-      if (id === 8) {
-        y = 690 - [0, 95, 190, 100, 25][i % 5];
-        width = i % 3 === 0 ? 185 : 135;
-      }
-      if (id === 9) {
-        y = 700 - (i % 2) * 35;
-        moveX = i % 3 ? 44 : 0;
-        moveY = i % 3 ? 24 : 0;
       }
       if (id === 19) {
         y = 690 - (section === 3 ? step * 88 : section === 6 ? step * 55 : step === 1 ? 48 : 0);
@@ -252,5 +275,97 @@ export function campaignPlatformLevel(id: number): PlatformLevel {
     height: vertical ? 2580 : 870,
     doubleJump: id !== 5,
     timeLimit: id === 19 ? 180 : id === 20 ? 150 : vertical ? 180 : 120,
+  };
+}
+
+/** Safe docks divide each route into demanding, repeatable three-jump sections. */
+function forestAndHarborLevel(id: number): PlatformLevel {
+  const forest = id === 8;
+  const positions = forest
+    ? [
+        [170, 740],
+        [405, 550],
+        [660, 575],
+        [925, 650],
+        [1170, 475],
+        [1430, 490],
+        [1690, 620],
+        [1935, 435],
+        [2200, 455],
+        [2460, 600],
+        [2710, 420],
+        [2975, 435],
+        [3240, 585],
+        [3485, 410],
+        [3770, 455],
+      ]
+    : [
+        [170, 730],
+        [415, 630],
+        [675, 545],
+        [940, 645],
+        [1200, 515],
+        [1470, 570],
+        [1740, 680],
+        [2005, 560],
+        [2280, 445],
+        [2550, 620],
+        [2820, 490],
+        [3090, 545],
+        [3360, 685],
+        [3620, 570],
+        [3900, 520],
+      ];
+  const platforms = positions.map(([x, y], i): Platform => {
+    const checkpoint = i % 3 === 0;
+    return {
+      x,
+      y,
+      width: checkpoint || i === 14 ? 220 : forest ? 145 : 155,
+      checkpoint,
+      moveX: checkpoint || i === 14 ? 0 : [45, 55, 65, 40][i % 4],
+      moveY: !forest && !checkpoint && i % 2 === 0 ? 18 : 0,
+      period: 3.3 + (i % 3) * 0.35,
+      phase: i * 0.75,
+    };
+  });
+  const hazards: PlatformHazard[] = forest
+    ? [
+        { x: 1495, y: 420, radius: 20, moveY: 85, period: 3.8, phase: 1.2 },
+        { x: 2910, y: 365, radius: 20, moveY: 90, period: 3.2, phase: 0.4 },
+      ]
+    : [];
+  const walkers: PlatformWalker[] = forest
+    ? []
+    : [2, 5, 11, 13].map((platform, i) => ({
+        platform,
+        speed: 55 + i * 7,
+        radius: 16,
+        phase: i * 0.8,
+      }));
+  const bats: PlatformHazard[] = forest
+    ? []
+    : [4, 7, 10].map((index, i) => ({
+        x: platforms[index].x + 15,
+        y: platforms[index].y - 110,
+        radius: 18,
+        moveX: 80,
+        moveY: 50,
+        period: 3.2 + i * 0.4,
+        phase: i * 1.1,
+      }));
+  const first = platforms[0],
+    last = platforms[platforms.length - 1];
+  return {
+    platforms,
+    hazards,
+    walkers,
+    bats,
+    start: { x: first.x, y: first.y },
+    goal: { x: last.x + 30, y: last.y },
+    width: last.x + 240,
+    height: 900,
+    doubleJump: true,
+    timeLimit: 150,
   };
 }

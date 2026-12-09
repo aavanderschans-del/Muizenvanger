@@ -71,12 +71,15 @@ export class AdventureScene extends Phaser.Scene {
     this.load.spritesheet('sprites', '/assets/sprites.png', { frameWidth: 256, frameHeight: 256 });
     this.load.spritesheet('props', '/assets/props.png', { frameWidth: 512, frameHeight: 512 });
     this.load.image('challengeArtSource', '/assets/challenge-art.png');
+    this.load.image('trialCreaturesSource', '/assets/trial-creatures.png');
   }
   create() {
     emit('roof-trial', null);
     emit('challenge-hud', null);
     emit('prompt', '');
-    document.querySelector('.game-frame')!.classList.remove('is-balancing', 'is-campaign');
+    document
+      .querySelector('.game-frame')!
+      .classList.remove('is-balancing', 'is-campaign', 'is-diving', 'is-dark-hunt');
     document.querySelector('[data-action="interact"]')!.setAttribute('aria-label', 'Onderzoeken');
     if (!this.textures.exists('challengeArt')) {
       const source = this.textures.get('challengeArtSource').getSourceImage() as HTMLImageElement;
@@ -90,6 +93,13 @@ export class AdventureScene extends Phaser.Scene {
       this.textures.addSpriteSheet('regions', source, {
         frameWidth: source.width / 3,
         frameHeight: source.height / 2,
+      });
+    }
+    if (!this.textures.exists('trialCreatures')) {
+      const source = this.textures.get('trialCreaturesSource').getSourceImage() as HTMLImageElement;
+      this.textures.addSpriteSheet('trialCreatures', source, {
+        frameWidth: Math.floor(source.width / 2),
+        frameHeight: Math.floor(source.height / 2),
       });
     }
     this.x = store.data.checkpoint.x;

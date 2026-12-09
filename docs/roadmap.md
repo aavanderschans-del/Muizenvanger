@@ -5,7 +5,7 @@ De 24 proeven en de medaillonfinale zijn aangesloten. De kaart opent alleen proe
 1. Dakendorp (1–4): aanwijzingen → waslijn → kleurcode → Rinus / medaillon 1.
 2. Wilde Woud (5–8): bosparcours / dubbele sprong → sluipen → poortdoolhof → Victor / medaillon 2 / Snelle poten.
 3. Vissershaven (9–13): boten → visdieven → krattenlogica → duik / alfabet → drie muizengolven / medaillon 3 / Nachtzicht.
-4. Muizenlabyrint (14–18): nachttekens → alfabetpoort → muizenval → vermomming → gevangenisklim / medaillon 4 / Muurklimmen.
+4. Muizenlabyrint (14–18): nachtjacht met F → alfabetpoort → muizenval → vermomming → gevangenisklim / medaillon 4 / Muurklimmen.
 5. Vesting (19–22): negen hindernissecties → gecombineerd parcours → vijf schakelaars → Knaagtand / medaillon 5.
 6. Klokkentoren (23–24): torenklim → laatste achtervolging / medaillon 6 → medaillonpuzzel → cadeauhint en visjesscore.
 
