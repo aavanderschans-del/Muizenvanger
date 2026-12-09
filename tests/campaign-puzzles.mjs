@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { ensureTestServer } from './test-server.mjs';
-import { PUZZLES, freshMaze, moveMaze } from '../src/puzzles.ts';
+import { PUZZLES, solveMaze } from '../src/puzzles.ts';
 const output = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
 await mkdir(output, { recursive: true });
 const url = process.env.SANDER_URL || 'http://127.0.0.1:3006';
@@ -36,27 +36,11 @@ async function seed(id, finished = false) {
 }
 const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('sander-kat.avontuur.v1')));
 function mazeRoute() {
-  const queue = [{ s: freshMaze(), route: [] }],
-    seen = new Set();
-  for (let i = 0; i < queue.length; i++) {
-    const { s, route } = queue[i],
-      key = [s.x, s.y, s.lever, s.moves % 8].join(',');
-    if (seen.has(key)) continue;
-    seen.add(key);
-    for (const [x, y] of [
-      [0, -1],
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-    ]) {
-      const next = { ...s },
-        r = moveMaze(next, x, y);
-      if (r === 'win') return [...route, [x, y]];
-      if (r === 'move') queue.push({ s: next, route: [...route, [x, y]] });
-    }
-  }
-  throw Error('No safe maze path');
+  const result = solveMaze();
+  assert.ok(result, 'No safe maze path');
+  return result;
 }
+
 try {
   await seed(7);
   for (const [x, y] of mazeRoute()) await page.locator(`[data-maze="${x},${y}"]`).click();

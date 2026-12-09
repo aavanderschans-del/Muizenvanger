@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { ensureTestServer } from './test-server.mjs';
-import { freshMaze, moveMaze } from '../src/puzzles.ts';
+import { solveMaze } from '../src/puzzles.ts';
 const url = process.env.SANDER_URL || 'http://127.0.0.1:3013',
   stop = await ensureTestServer(url);
 const output = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
@@ -55,27 +55,11 @@ async function hold(key, ms) {
   assert.ok((await read()).clock - start >= ms, 'Gameplay clock must advance while moving');
 }
 function route() {
-  const q = [{ s: freshMaze(), path: [] }],
-    seen = new Set();
-  for (let i = 0; i < q.length; i++) {
-    const { s, path } = q[i],
-      k = [s.x, s.y, s.lever, s.moves % 8].join(',');
-    if (seen.has(k)) continue;
-    seen.add(k);
-    for (const d of [
-      [0, 1],
-      [1, 0],
-      [0, -1],
-      [-1, 0],
-    ]) {
-      const next = { ...s },
-        r = moveMaze(next, ...d);
-      if (r === 'win') return [...path, d];
-      if (r === 'move') q.push({ s: next, path: [...path, d] });
-    }
-  }
-  throw Error('No safe route');
+  const result = solveMaze();
+  assert.ok(result, 'No safe maze path');
+  return result;
 }
+
 try {
   await initialize(page);
   // The same prop still blocks exploration: only combat scenery is nonblocking.
@@ -166,16 +150,21 @@ try {
   await page.keyboard.press('e');
   await page.locator('#maze-board').waitFor();
   // One press is one step even after closing and reopening the window.
-  await page.keyboard.press('ArrowDown');
+  await page.getByRole('button', { name: 'Begin opnieuw', exact: true }).click();
+  await page.keyboard.press('ArrowRight');
   assert.match(await page.locator('#maze-feedback').textContent(), /Stap 1/);
   await page.getByRole('button', { name: 'Begin opnieuw', exact: true }).click();
   for (const [i, [dx, dy]] of route().entries())
     await page.keyboard.press(
       i % 2
-        ? { '0,1': 's', '0,-1': 'w', '1,0': 'd', '-1,0': 'a' }[[dx, dy].join(',')]
-        : { '0,1': 'ArrowDown', '0,-1': 'ArrowUp', '1,0': 'ArrowRight', '-1,0': 'ArrowLeft' }[
-            [dx, dy].join(',')
-          ],
+        ? { '0,1': 's', '0,-1': 'w', '1,0': 'd', '-1,0': 'a', '0,0': 'Space' }[[dx, dy].join(',')]
+        : {
+            '0,1': 'ArrowDown',
+            '0,-1': 'ArrowUp',
+            '1,0': 'ArrowRight',
+            '-1,0': 'ArrowLeft',
+            '0,0': 'Space',
+          }[[dx, dy].join(',')],
     );
   await page
     .getByRole('dialog')
@@ -231,7 +220,7 @@ try {
     emit('travel', { id: 7 });
   });
   await mobile.locator('#maze-board').waitFor();
-  const arrow = mobile.getByRole('button', { name: 'Doolhof omlaag', exact: true });
+  const arrow = mobile.getByRole('button', { name: 'Doolhof rechts', exact: true });
   const box = await arrow.boundingBox();
   assert.ok(
     box.y >= 0 && box.y + box.height <= 844,

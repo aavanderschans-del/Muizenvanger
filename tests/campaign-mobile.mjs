@@ -44,7 +44,7 @@ try {
   });
   await page.reload();
   await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).tap();
-  await page.waitForTimeout(100);
+  await page.locator('#loading').waitFor({ state: 'hidden' });
   const start = await read(),
     joy = await page.locator('#joystick').boundingBox();
   assert.ok(joy);

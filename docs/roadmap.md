@@ -12,3 +12,5 @@ De 24 hoofdproeven, vier extra proeven en de medaillonfinale zijn aangesloten. D
 `interludes.ts` bepaalt de vier invoegplaatsen; afgeronde hoofdproeven van oude saves blijven toegankelijk. Iedere extra proef geeft één keer één visje. `data.ts` is de bron voor doelen en afhankelijkheden. `economy.ts` bepaalt prijzen en de eindscore. De finale toont de cadeauhint alleen als `canRevealGift(completed, medallions, finalSolved)` waar is. Zes duplicaten van hetzelfde medaillon voldoen niet.
 
 Verdere afwerking: menselijke moeilijkheidstests, fysieke mobiele apparaten, extra animatieframes en gebiedsmuziek. Dit zijn kwaliteitsverbeteringen; de gebieden zijn niet langer toekomstige bouwfasen. De oorspronkelijke 90-minutendoelstelling is niet als gemeten speelduur bevestigd.
+
+Springproeven 5, 8, 9, 18, 19, 20, 23 en 24 hebben elk één vast checkpoint en drie levens per poging; bij het derde verlies begint alleen die proef opnieuw. Het doolhof heeft drie verplichte zegels, vier asstanden en twee patrouilles. Het krattenmagazijn heeft vijf kratten en een geverifieerde route van 244 stappen / 68 duwen.

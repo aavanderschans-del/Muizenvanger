@@ -133,6 +133,7 @@ export function resetRunner(runner: Runner, level: PlatformLevel) {
   runner.grounded = runner.checkpoint;
   runner.coyote = 0.1;
   runner.invulnerable = 1.2;
+  runner.reached = false;
   runner.crumbleStarted = level.platforms.map(() => -1);
   runner.falls++;
 }
@@ -223,6 +224,11 @@ export function advanceRunner(
   return runner;
 }
 
+/** The only in-level refuge; the starting dock remains the implicit respawn at index zero. */
+export function platformCheckpointIndex(level: PlatformLevel) {
+  return level.platforms.findIndex((platform) => platform.checkpoint);
+}
+
 /** Authored jump distances stay inside the single/double-jump envelope. */
 export function campaignPlatformLevel(id: number): PlatformLevel {
   if (id === 8 || id === 9) return forestAndHarborLevel(id);
@@ -239,7 +245,7 @@ export function campaignPlatformLevel(id: number): PlatformLevel {
         id === 19
           ? [205, 230, 215, 225, 238, 220, 270, 245, 235][Math.min(8, section)]
           : id === 5
-            ? 216
+            ? 224
             : 238;
     let y = 680 - (step === 1 ? 65 : step === 2 ? 20 : 0);
     let width = i === 0 || i === count - 1 ? 240 : hard ? 125 : 150;
@@ -247,19 +253,29 @@ export function campaignPlatformLevel(id: number): PlatformLevel {
       moveY = 0;
     if (id === 5) {
       y = 700 - [0, 55, 105, 50, 0][i % 5];
-      width = i % 3 === 0 ? 200 : 150;
+      width = i === 0 || i === count - 1 ? 210 : i === Math.floor(count / 2) ? 180 : 125;
+      moveX = i > 0 && i < count - 1 && i !== Math.floor(count / 2) && i % 3 === 2 ? 18 : 0;
     }
     if (id === 19) {
       y = 690 - (section === 3 ? step * 88 : section === 6 ? step * 55 : step === 1 ? 48 : 0);
-      width = section === 2 || section === 8 ? 110 : section === 0 ? 190 : 140;
-      moveX = section === 1 && step === 1 ? 42 : 0;
+      width =
+        i === 0 || i === count - 1
+          ? 200
+          : i === Math.floor(count / 2)
+            ? 175
+            : section === 2 || section === 8
+              ? 95
+              : section === 0
+                ? 155
+                : 120;
+      moveX = (section === 1 || section === 4) && step === 1 ? 45 : 0;
       moveY = (section === 5 || section === 7) && step === 1 ? 48 : 0;
     }
     platforms.push({
       x,
       y,
       width,
-      checkpoint: i % 3 === 0,
+      checkpoint: i === Math.floor(count / 2),
       moveX,
       moveY,
       period: 3.5 + (i % 3) * 0.6,
@@ -293,7 +309,7 @@ export function campaignPlatformLevel(id: number): PlatformLevel {
   };
 }
 
-/** Safe docks divide each route into demanding, repeatable three-jump sections. */
+/** A single central dock separates two sustained runs of moving logs. */
 function forestAndHarborLevel(id: number): PlatformLevel {
   const forest = id === 8;
   const positions = forest
@@ -332,14 +348,15 @@ function forestAndHarborLevel(id: number): PlatformLevel {
         [3900, 520],
       ];
   const platforms = positions.map(([x, y], i): Platform => {
-    const checkpoint = i % 3 === 0;
+    const checkpoint = i === Math.floor(positions.length / 2);
+    const safeDock = i === 0 || i === positions.length - 1 || checkpoint;
     return {
       x,
       y,
-      width: checkpoint || i === 14 ? 220 : forest ? 145 : 155,
+      width: safeDock ? 200 : forest ? 130 : 135,
       checkpoint,
-      moveX: checkpoint || i === 14 ? 0 : [45, 55, 65, 40][i % 4],
-      moveY: !forest && !checkpoint && i % 2 === 0 ? 18 : 0,
+      moveX: safeDock ? 0 : [45, 55, 65, 40][i % 4],
+      moveY: !forest && !safeDock && i % 2 === 0 ? 18 : 0,
       period: 3.3 + (i % 3) * 0.35,
       phase: i * 0.75,
     };
@@ -360,7 +377,7 @@ function forestAndHarborLevel(id: number): PlatformLevel {
       }));
   const bats: PlatformHazard[] = forest
     ? []
-    : [4, 7, 10].map((index, i) => ({
+    : [4, 6, 10, 12].map((index, i) => ({
         x: platforms[index].x + 15,
         y: platforms[index].y - 110,
         radius: 18,
@@ -385,27 +402,28 @@ function forestAndHarborLevel(id: number): PlatformLevel {
   };
 }
 
-/** Late trials demand every layer and use stable refuges between fragile decks. */
+/** Late trials demand every layer and allow only one central checkpoint. */
 function latePlatformLevel(id: number): PlatformLevel {
   const vertical = id === 18 || id === 23;
   const count = vertical ? 18 : id === 20 ? 23 : 22;
   const platforms: Platform[] = [];
   for (let i = 0; i < count; i++) {
-    const checkpoint = i % (id === 24 ? 4 : vertical ? 4 : 3) === 0;
+    const checkpoint = i === Math.floor(count / 2);
+    const safeDock = i === 0 || i === count - 1 || checkpoint;
     if (vertical) {
       platforms.push({
         x: id === 18 ? (i % 2 === 0 ? 400 : 620) : [350, 590, 830, 590][i % 4],
         y: 4200 - i * 220,
-        width: i === 0 ? 210 : checkpoint ? 175 : id === 18 ? 125 : 115,
+        width: safeDock ? 175 : id === 18 ? 110 : 100,
         checkpoint,
-        moveX: !checkpoint && i % 5 === 3 ? 28 : 0,
+        moveX: !safeDock && (i % 5 === 3 || i % 5 === 1) ? 30 : 0,
         period: 3.8,
         phase: i,
       });
     } else {
       const previous = platforms[i - 1];
       const gap =
-        id === 20 ? [300, 325, 310, 335, 305][i % 5] : [320, 325, 330, 325, 320, 315][i % 6];
+        id === 20 ? [305, 330, 315, 340, 310][i % 5] : [320, 325, 330, 325, 320, 315][i % 6];
       platforms.push({
         x: i === 0 ? 170 : previous.x + gap,
         y:
@@ -416,15 +434,12 @@ function latePlatformLevel(id: number): PlatformLevel {
             : checkpoint
               ? 170
               : id === 20
-                ? [80, 95, 105][(i % 4) % 3]
-                : [100, 110, 120][i % 3],
+                ? [75, 85, 95][(i % 4) % 3]
+                : [90, 100, 105][i % 3],
         checkpoint,
-        moveX: !checkpoint && id === 20 && i % 5 === 2 ? 24 : 0,
-        moveY: !checkpoint && id === 20 && i % 4 === 2 ? 20 : 0,
-        crumbleAfter:
-          !checkpoint && i !== count - 1 && (id === 24 || i % 3 === 1 || i % 4 === 2)
-            ? 1
-            : undefined,
+        moveX: !safeDock && id === 20 && i % 5 === 2 ? 24 : 0,
+        moveY: !safeDock && id === 20 && i % 4 === 2 ? 20 : 0,
+        crumbleAfter: !safeDock && (id === 24 || i % 3 === 1 || i % 4 === 2) ? 1 : undefined,
         period: 4.2,
         phase: i * 0.7,
       });

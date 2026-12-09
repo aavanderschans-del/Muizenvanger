@@ -13,11 +13,14 @@ import {
   platformChaseGap,
   platformChaseCatchOffset,
   platformChaseCaught,
+  platformCheckpointIndex,
   type PlatformLevel,
 } from '../src/platform.ts';
 
-// A reactive player uses the visible platform edge and one extra jump at the apex.
-// This also exercises real hazards, failed attempts and checkpoint recovery.
+import { losePlatformAttempt } from '../src/platform-attempt.ts';
+
+import { createPlatformPilot } from './platform-pilot.ts';
+// A forecast controller plans real jumps; each third loss resets the whole attempt.
 function traverse(
   level: PlatformLevel,
   fps = 120,
@@ -25,90 +28,37 @@ function traverse(
   chaseId?: number,
   sprint = true,
 ) {
-  const runner = createRunner(level);
-  const visited = new Set([0]);
-  let next = 1;
-  let falls = 0;
-  let landingTarget = -1;
-  let landingOffset = 0;
-  let ghost = level.start.x - platformChaseGap(chaseId || 8);
-  let takeoffY = runner.y;
-  let chaseActive = chaseId !== 24;
-  const lateTrial = level.platforms.some((p) => p.crumbleAfter);
-  for (let frame = 0; frame < fps * 220 && !runner.reached; frame++) {
+  const runner = createRunner(level),
+    visited = new Set([0]),
+    pilot = createPlatformPilot(assisted);
+  let falls = 0,
+    lives = 3,
+    restarts = 0,
+    ghost = runner.x - platformChaseGap(chaseId || 8),
+    chaseActive = chaseId !== 24;
+  for (let frame = 0; frame < fps * 600 && !runner.reached; frame++) {
     if (runner.falls > falls) {
-      next = runner.checkpoint + 1;
+      const loss = losePlatformAttempt({ checkpoint: runner.checkpoint, lives });
+      lives = loss.attempt.lives;
+      if (loss.restart) {
+        runner.checkpoint = 0;
+        runner.elapsed = 0;
+        const count = runner.falls;
+        resetRunner(runner, level);
+        runner.falls = count;
+        restarts++;
+      }
       falls = runner.falls;
       ghost = runner.x - platformChaseGap(chaseId || 8, true);
       chaseActive = chaseId !== 24;
     }
-    if (runner.grounded >= next) next = runner.grounded + 1;
-    next = Math.min(level.platforms.length - 1, Math.max(next, runner.checkpoint + 1));
-    const platform = level.platforms[next];
-    const target = platformPosition(platform, runner.elapsed);
-    if (landingTarget !== next) {
-      landingTarget = next;
-      const walker = level.walkers?.find((w) => w.platform === next);
-      if (walker) {
-        const at = platformPosition(platform, runner.elapsed + 0.9);
-        const enemy = platformWalkerPosition(walker, level, runner.elapsed + 0.9, assisted);
-        landingOffset = (enemy.x >= at.x ? -1 : 1) * (platform.width / 2 - 25);
-      } else landingOffset = 0;
-    }
-    target.x += landingOffset;
-    const dx = target.x - runner.x;
-    const direction = Math.sign(dx);
-    let jump = false;
-    if (runner.grounded >= 0) {
-      const p = level.platforms[runner.grounded];
-      const at = platformPosition(p, runner.elapsed);
-      const edge = at.x + direction * (p.width / 2 - 28);
-      jump =
-        !!level.walkers?.some((w) => w.platform === runner.grounded) ||
-        Math.abs(runner.x - edge) < 12 ||
-        Math.sign(edge - runner.x) !== direction;
-    } else if (level.doubleJump && runner.jumps === 1) {
-      if (lateTrial) {
-        const rise = takeoffY - target.y;
-        const flight =
-          (-runner.vy +
-            Math.sqrt(
-              Math.max(0, runner.vy ** 2 + 2 * PLATFORM_PHYSICS.gravity * (target.y - runner.y)),
-            )) /
-          PLATFORM_PHYSICS.gravity;
-        const distanceToDeck = Math.max(
-          0,
-          Math.abs(dx) - platform.width / 2 - (assisted ? 34 : 14),
-        );
-        // Low decks call for a short, early double jump only when one jump is short.
-        jump =
-          rise > 150
-            ? runner.vy > -50
-            : runner.vy > -520 &&
-              distanceToDeck > 10 &&
-              distanceToDeck / PLATFORM_PHYSICS.sprint > flight - 0.04;
-      } else jump = runner.vy > -50 && (Math.abs(dx) > 65 || runner.y > target.y - 15);
-    }
-    if (jump && runner.grounded >= 0) takeoffY = runner.y;
-    if (runner.falls > 0 && runner.invulnerable > 0.9) {
-      jump = false;
-    }
-    const moving = !(runner.falls > 0 && runner.invulnerable > 0.9) && Math.abs(dx) >= 18;
-    if (moving) chaseActive = true;
-    const priorFalls = runner.falls;
-    advanceRunner(
-      runner,
-      level,
-      {
-        x: runner.falls > 0 && runner.invulnerable > 0.9 ? 0 : Math.abs(dx) < 18 ? 0 : direction,
-        sprint,
-        jump,
-      },
-      1 / fps,
-      assisted,
-    );
+    const input = pilot(runner, level);
+    input.sprint = sprint;
+    if (input.x) chaseActive = true;
+    const prior = runner.falls;
+    advanceRunner(runner, level, input, 1 / fps, assisted);
     if (runner.grounded >= 0) visited.add(runner.grounded);
-    if (runner.falls > priorFalls) {
+    if (runner.falls > prior) {
       ghost = runner.x - platformChaseGap(chaseId || 8, true);
       chaseActive = chaseId !== 24;
     }
@@ -116,12 +66,12 @@ function traverse(
       ghost += platformChaseSpeed(chaseId, assisted) / fps;
       if (platformChaseCaught(chaseId, runner.x, ghost)) {
         resetRunner(runner, level);
-        ghost = runner.x - platformChaseGap(chaseId || 8, true);
+        ghost = runner.x - platformChaseGap(chaseId, true);
         chaseActive = chaseId !== 24;
       }
     }
   }
-  return Object.assign(runner, { visited: [...visited] });
+  return Object.assign(runner, { visited: [...visited], restarts, lives });
 }
 
 for (const id of [5, 8, 9, 18, 19, 20, 23, 24]) {
@@ -151,13 +101,13 @@ test('idle and holding right cannot finish the forest course', () => {
 test('falling restores the newest flag rather than the beginning', () => {
   const level = campaignPlatformLevel(20),
     runner = createRunner(level);
-  runner.checkpoint = 6;
+  runner.checkpoint = platformCheckpointIndex(level);
   runner.elapsed = 3.2;
   runner.y = level.height + 200;
   advanceRunner(runner, level, { x: 0, sprint: false, jump: false }, 1 / 60);
-  const at = platformPosition(level.platforms[6], runner.elapsed);
+  const at = platformPosition(level.platforms[platformCheckpointIndex(level)], runner.elapsed);
   assert.ok(Math.abs(runner.x - at.x) < 1);
-  assert.equal(runner.checkpoint, 6);
+  assert.equal(runner.checkpoint, platformCheckpointIndex(level));
   assert.equal(runner.falls, 1);
   assert.ok(runner.invulnerable > 1);
   resetRunner(runner, level);
@@ -191,8 +141,13 @@ test('paid assistance provides a measurable landing margin', () => {
 
 test('authored routes remain reachable at 30 and 60 frames per second', () => {
   for (const fps of [30, 60]) {
-    for (const id of [5, 9, 18, 20, 23])
-      assert.equal(traverse(campaignPlatformLevel(id), fps).reached, true, `id ${id}, ${fps} fps`);
+    for (const id of [5, 9, 18, 19, 20, 23])
+      for (const helped of [false, true])
+        assert.equal(
+          traverse(campaignPlatformLevel(id), fps, helped).reached,
+          true,
+          `id ${id}, ${fps} fps, help ${helped}`,
+        );
   }
 });
 
@@ -207,7 +162,7 @@ for (const id of [8, 9]) {
           result.elapsed < level.timeLimit * (assisted ? 1.5 : 1),
           `${result.elapsed} seconds`,
         );
-        assert.ok(result.checkpoint >= 12);
+        assert.equal(result.checkpoint, platformCheckpointIndex(level));
       });
     }
   }
@@ -456,4 +411,24 @@ test('the last vertical layer must actually be landed on before completion', () 
     assert.equal(runner.grounded, last);
     assert.equal(runner.reached, true);
   }
+});
+
+test('every authored jump trial has exactly one fixed midpoint checkpoint and stable endpoints', () => {
+  for (const id of [5, 8, 9, 18, 19, 20, 23, 24]) {
+    const level = campaignPlatformLevel(id),
+      mid = platformCheckpointIndex(level);
+    assert.equal(level.platforms.filter((p) => p.checkpoint).length, 1);
+    assert.equal(mid, Math.floor(level.platforms.length / 2));
+    for (const index of [0, mid, level.platforms.length - 1]) {
+      const p = level.platforms[index];
+      assert.ok(!p.moveX && !p.moveY && !p.crumbleAfter, `unstable safe deck ${id}/${index}`);
+    }
+  }
+});
+test('respawning clears a previous goal landing', () => {
+  const level = campaignPlatformLevel(23),
+    r = createRunner(level);
+  r.reached = true;
+  resetRunner(r, level);
+  assert.equal(r.reached, false);
 });

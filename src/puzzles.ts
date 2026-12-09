@@ -109,50 +109,135 @@ export function matchesPuzzle(id: number, sequence: string[]) {
   );
 }
 
-// Every maze move is deterministic, including the patrol. A lever toggles the two gates.
+// A turn-based mechanism: all wheels share one four-position axle.
 export const MAZE = [
-  '#########',
-  '#S..#..G#',
-  '#.#.#.#.#',
-  '#.#A..#.#',
-  '#L###B#.#',
-  '#.......#',
-  '#########',
-];
+  '###############',
+  '#1.#...#...#.2#',
+  '#..#.L.#.L.#..#',
+  '#....#.#.#....#',
+  '#......#......#',
+  '###A#.#.###B###',
+  '#S.....L......#',
+  '###C#####.#D###',
+  '#......#......#',
+  '#....#.#.#....#',
+  '#..#.L.#.L.#..#',
+  '#3.#...#...#.G#',
+  '###############',
+] as const;
+export const MAZE_SEALS = 7;
+export const MAZE_PERIOD = 24;
+export const MAZE_HINT =
+  'Verzamel eerst de drie zegels in de zijvleugels. Alle tandwielen draaien dezelfde as: A → B → C → D → A. De kleine nis boven de hoofdgang links van het middelste tandwiel en de nis rechts eronder zijn veilige plekken om een muis te laten passeren. Met Wacht kun je zijn ritme verschuiven zonder de as te draaien.';
+export const MAZE_AID =
+  'Twee aangrenzende poorten staan tegelijk open en de tweede muis is afgeleid. De eerste muis blijft patrouilleren; alle drie zegels blijven nodig.';
 export interface MazeState {
   x: number;
   y: number;
-  lever: boolean;
+  gear: number;
+  seals: number;
   moves: number;
 }
-export const freshMaze = (): MazeState => ({ x: 1, y: 1, lever: false, moves: 0 });
+export const freshMaze = (): MazeState => ({ x: 1, y: 6, gear: 0, seals: 0, moves: 0 });
+export const MAZE_DIRECTIONS = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, 0],
+] as const;
+const MAZE_PATROLS = [
+  [
+    [4, 6],
+    [5, 6],
+    [6, 6],
+    [7, 6],
+    [8, 6],
+    [9, 6],
+    [10, 6],
+    [9, 6],
+    [8, 6],
+    [7, 6],
+    [6, 6],
+    [5, 6],
+  ],
+  [
+    [9, 4],
+    [10, 4],
+    [11, 4],
+    [12, 4],
+    [13, 4],
+    [12, 4],
+    [11, 4],
+    [10, 4],
+  ],
+] as const;
 export function mazePatrol(moves: number) {
-  const path = [
-    [3, 5],
-    [4, 5],
-    [5, 5],
-    [6, 5],
-    [7, 5],
-    [6, 5],
-    [5, 5],
-    [4, 5],
-  ];
-  return path[moves % path.length];
+  return MAZE_PATROLS[0][((moves % 12) + 12) % 12];
 }
-export function moveMaze(s: MazeState, dx: number, dy: number): 'wall' | 'move' | 'caught' | 'win' {
-  if (Math.abs(dx) + Math.abs(dy) !== 1) return 'wall';
+export function mazePatrols(moves: number, helped = false) {
+  return MAZE_PATROLS.slice(0, helped ? 1 : 2).map(
+    (path) => path[((moves % path.length) + path.length) % path.length],
+  );
+}
+export function mazeGateOpen(cell: string, gear: number, helped = false) {
+  const gate = 'ABCD'.indexOf(cell);
+  return gate < 0 || gate === gear || (helped && gate === (gear + 1) % 4);
+}
+export function mazeStateKey(s: MazeState) {
+  return `${s.x},${s.y},${s.gear},${s.seals},${s.moves % MAZE_PERIOD}`;
+}
+export function moveMaze(
+  s: MazeState,
+  dx: number,
+  dy: number,
+  helped = false,
+): 'wall' | 'move' | 'caught' | 'win' | 'locked' {
+  if (!Number.isInteger(dx) || !Number.isInteger(dy) || Math.abs(dx) + Math.abs(dy) > 1)
+    return 'wall';
+  const waiting = dx === 0 && dy === 0;
   const x = s.x + dx,
     y = s.y + dy,
     cell = MAZE[y]?.[x];
-  if (!cell || cell === '#' || (cell === 'A' && !s.lever) || (cell === 'B' && s.lever))
-    return 'wall';
-  const oldMouse = mazePatrol(s.moves);
+  if (!cell || cell === '#' || !mazeGateOpen(cell, s.gear, helped)) return 'wall';
+  if (cell === 'G' && s.seals !== MAZE_SEALS) return 'locked';
+  const oldMice = mazePatrols(s.moves, helped);
   s.x = x;
   s.y = y;
   s.moves++;
-  if (cell === 'L') s.lever = !s.lever;
-  const mouse = mazePatrol(s.moves);
-  if ((mouse[0] === x && mouse[1] === y) || (oldMouse[0] === x && oldMouse[1] === y))
-    return 'caught';
+  if (!waiting && cell === 'L') s.gear = (s.gear + 1) % 4;
+  if ('123'.includes(cell)) s.seals |= 1 << (Number(cell) - 1);
+  const mice = mazePatrols(s.moves, helped);
+  if ([...oldMice, ...mice].some(([mx, my]) => mx === x && my === y)) return 'caught';
   return cell === 'G' ? 'win' : 'move';
+}
+/** Exhaustive breadth-first route proof; the UI never uses this to play for the user. */
+export function solveMaze(helped = false, initial = freshMaze()) {
+  const states: MazeState[] = [{ ...initial }],
+    parents = [-1],
+    actions: (readonly [number, number])[] = [[0, 0]];
+  const seen = new Set([mazeStateKey(initial)]);
+  for (let cursor = 0; cursor < states.length; cursor++) {
+    for (const [dx, dy] of MAZE_DIRECTIONS) {
+      const next = { ...states[cursor] },
+        result = moveMaze(next, dx, dy, helped);
+      if (result !== 'move' && result !== 'win') continue;
+      if (result === 'win') {
+        const route: (readonly [number, number])[] = [[dx, dy]];
+        let parent = cursor;
+        while (parents[parent] >= 0) {
+          route.push(actions[parent]);
+          parent = parents[parent];
+        }
+        return route.reverse();
+      }
+      const key = mazeStateKey(next);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      states.push(next);
+      parents.push(cursor);
+      actions.push([dx, dy]);
+    }
+  }
+  return undefined;
 }

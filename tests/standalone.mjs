@@ -95,7 +95,7 @@ try {
   await page.getByRole('button', { name: 'Sluiten', exact: true }).click();
   await page.locator('#interact-prompt').click();
   await page.locator('#maze-board').waitFor();
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   assert.match(await page.locator('#maze-feedback').textContent(), /Stap 1/);
   await page.evaluate(() => {
     const key = 'sander-kat.avontuur.v1';
@@ -155,6 +155,36 @@ try {
   await page.locator('#admin-start').click();
   await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
   assert.match(await page.locator('#challenge-hud').textContent(), /Klokkentoren/);
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  mobile.on('pageerror', (error) => errors.push(String(error)));
+  await mobile.goto(url);
+  await mobile.getByRole('button', { name: 'Begin de jacht', exact: true }).tap();
+  await mobile.locator('#loading').waitFor({ state: 'hidden' });
+  await mobile.evaluate(() => {
+    const key = 'sander-kat.avontuur.v1';
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.introSeen = true;
+    saved.chapter = 5;
+    saved.completed = Array.from({ length: 22 }, (_, i) => i + 1);
+    saved.interludes.completed = ['crane', 'warehouse', 'mirrors', 'factory'];
+    saved.records = { 'checkpoint-23': 9, 'platform-rules-23': 2, 'platform-lives-23': 2 };
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await mobile.reload();
+  await mobile.getByRole('button', { name: 'Ik ga ervoor', exact: true }).tap();
+  await mobile.locator('#loading').waitFor({ state: 'hidden' });
+  assert.match(
+    await mobile.locator('#challenge-hud').textContent(),
+    /Checkpoint 1\/1.*2\/3 levens/,
+  );
+  const hud = await mobile.locator('#challenge-hud').boundingBox();
+  assert.ok(hud.height < 50, 'Mobile status must leave the next climbing layer visible');
+  await mobile.screenshot({ path: `${output}/strict-standalone-mobile.png`, fullPage: true });
+  await mobile.close();
   assert.deepEqual(errors, [], errors.join('\n'));
   assert.deepEqual(
     externalRequests.filter((request) => request !== url),

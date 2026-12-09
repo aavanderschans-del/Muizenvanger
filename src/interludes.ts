@@ -27,7 +27,7 @@ export const INTERLUDES: {
     name: 'Het krattenmagazijn',
     chapter: 2,
     before: 12,
-    goal: 'Schuif vier kratten naar hun gemarkeerde plaatsen zonder jezelf in te sluiten.',
+    goal: 'Schuif vijf kratten naar hun gemarkeerde plaatsen zonder jezelf in te sluiten.',
     hint: INTERLUDE_PUZZLE_HINTS.warehouse,
     aid: INTERLUDE_PUZZLE_AID.warehouse,
     reward: 'De magazijnsleutel en één visje',

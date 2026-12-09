@@ -23,7 +23,10 @@ import {
   WORLD_NOTES,
   MAZE,
   freshMaze,
-  mazePatrol,
+  mazePatrols,
+  mazeGateOpen,
+  MAZE_AID,
+  type MazeState,
   moveMaze,
   matchesPuzzle,
 } from './puzzles';
@@ -45,6 +48,7 @@ export class GameUI {
   activeId = 1;
   interludeId: InterludeId | null = null;
   roofTrial: number | null = null;
+  mazeSession?: MazeState;
   dialogAfter?: () => void;
   previousFocus?: HTMLElement;
   toastTimer = 0;
@@ -118,6 +122,7 @@ export class GameUI {
     });
     store.addEventListener('reset', () => {
       this.interludeId = null;
+      this.mazeSession = undefined;
       resetInterludePuzzleSessions();
     });
     events.addEventListener('open', (e) => this.open((e as CustomEvent).detail));
@@ -597,53 +602,107 @@ export class GameUI {
     document.querySelector('#trial-shop')?.addEventListener('click', () => this.inventory());
   }
   mazePuzzle() {
-    let maze = freshMaze();
+    let maze = this.mazeSession ? { ...this.mazeSession } : freshMaze();
     const helped = store.data.assistance.includes(7);
+    let closed = false,
+      finished = false;
     this.shell(
       'trial-puzzle',
       'Het levende muizendoolhof',
-      `
-      <p>Het doolhof is gestart. Beweeg met WASD, pijltjestoetsen of de pijlknoppen. Elke druk is één stap. Bereik de vlag rechtsboven.</p><details class="maze-rules"><summary>Zo werken de poorten en de muis</summary><p>De hendel met het tandwiel wisselt poort A en B van stand. De muis doet na iedere stap één stap; loop niet op zijn huidige of volgende vak. Tegen een muur lopen telt niet. De kaart laat alles zien: plan vooruit.</p></details>
-      ${helped ? '<p class="aid-note">Hulp actief: de patrouille is afgeleid en kan je niet vangen.</p>' : ''}
-      <div id="maze-board" class="maze-board" aria-label="Doolhof"></div>
-      <div class="maze-controls"><button class="secondary" data-maze="0,-1" aria-label="Doolhof omhoog">↑</button><button class="secondary" data-maze="-1,0" aria-label="Doolhof links">←</button><button class="secondary" data-maze="0,1" aria-label="Doolhof omlaag">↓</button><button class="secondary" data-maze="1,0" aria-label="Doolhof rechts">→</button></div>
-      <p id="maze-feedback" role="status">Tandwiel: hendel · groene poort: open · rode poort: dicht.</p><button class="text-button" id="maze-reset">Begin opnieuw</button>`,
+      `<p class="maze-objective"><strong>Verzamel zegels 1, 2 en 3 en bereik dan de vlag.</strong> Loop met WASD, pijlen of de knoppen. Plan ook waar beide muizen na jouw stap staan.</p>
+      <details class="maze-rules"><summary>Tandwielen, poorten en muizen — zo werkt het</summary><p>Elk tandwiel bedient dezelfde as met vier standen: A → B → C → D → A. Elke keer dat je een tandwielvak opnieuw betreedt, draait de as één stand. Alleen de poort met die letter is open. Een zegel opent de uitgang pas samen met de andere twee; je moet dus terug door de hoofdgang en meerdere poorten gebruiken.</p><p>De muizen zetten na iedere geldige stap of wachtbeurt één stap. Loop niet op hun huidige of volgende vak; ook oversteken door een muis is gevaarlijk. De genummerde rode markeringen tonen hun volgende vak. Tegen een muur of gesloten poort lopen verbruikt geen beurt. Wachten draait het tandwiel niet. De kleine zijnissen in de hoofdgang zijn schuilplaatsen. Een vangst zet het hele doolhof terug bij de ingang.</p></details>
+      ${helped ? `<p class="aid-note">Hulp actief: ${escape(MAZE_AID)}</p>` : ''}
+      <div id="maze-state" class="maze-state" role="status"></div>
+      <div id="maze-board" class="maze-board maze-hard" style="grid-template-columns:repeat(${MAZE[0].length},minmax(0,1fr))" aria-label="Doolhof met drie zegels, vier poorten en patrouilles"></div>
+      <p class="maze-legend">${icon('settings')} = as één stand draaien · 1/2/3 = zegel · rode →1 / →2 = volgende muisstap.</p>
+      <div class="maze-controls"><button class="secondary" data-maze="0,-1" aria-label="Doolhof omhoog">↑</button><button class="secondary" data-maze="-1,0" aria-label="Doolhof links">←</button><button class="secondary" data-maze="0,1" aria-label="Doolhof omlaag">↓</button><button class="secondary" data-maze="1,0" aria-label="Doolhof rechts">→</button><button class="secondary" data-maze="0,0" aria-label="Doolhof wachten">Wacht</button></div>
+      <p id="maze-feedback" role="status">Kies je eerste poort. Wacht met spatie of de Wacht-knop als een muis je route kruist.</p>
+      <div class="modal-actions"><button class="secondary" id="maze-reset">Begin opnieuw</button><button class="secondary" id="maze-shop">Hints & hulp</button></div>`,
+      true,
     );
     const redraw = () => {
-      const mouse = mazePatrol(maze.moves);
+      const mice = mazePatrols(maze.moves, helped),
+        next = mazePatrols(maze.moves + 1, helped);
+      document.querySelector('#maze-state')!.textContent =
+        `As: ${'ABCD'[maze.gear]} · Open: ${[...'ABCD'].filter((c) => mazeGateOpen(c, maze.gear, helped)).join(' + ')} · Zegels ${[1, 2, 4].filter((bit) => maze.seals & bit).length} / 3 · Beurt ${maze.moves}`;
       document.querySelector('#maze-board')!.innerHTML = MAZE.flatMap((row, y) =>
-        [...row].map(
-          (c, x) =>
-            `<span class="maze-cell ${c === '#' ? 'wall' : ''} ${c === 'A' || c === 'B' ? ((c === 'A') === maze.lever ? 'gate-open' : 'gate-closed') : ''}" aria-label="${x},${y}">${x === maze.x && y === maze.y ? sprite(0) : x === mouse[0] && y === mouse[1] ? sprite(6) : c === 'G' ? icon('flag') : c === 'L' ? icon('settings') : c === 'A' || c === 'B' ? c : ''}</span>`,
-        ),
+        [...row].map((c, x) => {
+          const current = mice.flatMap(([mx, my], i) => (mx === x && my === y ? [i + 1] : []));
+          const upcoming = next.flatMap(([mx, my], i) => (mx === x && my === y ? [i + 1] : []));
+          const gate = 'ABCD'.includes(c),
+            open = gate && mazeGateOpen(c, maze.gear, helped);
+          const seal = '123'.includes(c) && !(maze.seals & (1 << (Number(c) - 1)));
+          const hero = x === maze.x && y === maze.y;
+          const label = hero
+            ? 'Sander'
+            : current.length
+              ? `muis ${current.join(' en ')}`
+              : c === '#'
+                ? 'muur'
+                : c === 'L'
+                  ? 'tandwiel'
+                  : c === 'G'
+                    ? 'uitgang'
+                    : gate
+                      ? `poort ${c}, ${open ? 'open' : 'dicht'}`
+                      : seal
+                        ? `zegel ${c}`
+                        : 'vrij vak';
+          const content = hero
+            ? sprite(0)
+            : current.length
+              ? sprite(6)
+              : c === 'G'
+                ? icon('flag')
+                : c === 'L'
+                  ? icon('settings')
+                  : gate
+                    ? c
+                    : seal
+                      ? `<b class="maze-seal">${c}</b>`
+                      : c === 'S'
+                        ? '<small>S</small>'
+                        : '';
+          return `<span class="maze-cell ${c === '#' ? 'wall' : ''} ${gate ? (open ? 'gate-open' : 'gate-closed') : ''} ${upcoming.length ? 'maze-danger-next' : ''}" data-maze-cell="${x},${y}" aria-label="${x},${y}: ${label}${upcoming.length ? `; volgende stap muis ${upcoming.join(' en ')}` : ''}">${content}${current.length ? `<small class="maze-mouse-number">${current.join('/')}</small>` : ''}${upcoming.length ? `<small class="maze-next-marker">→${upcoming.join('/')}</small>` : ''}</span>`;
+        }),
       ).join('');
     };
-    redraw();
     const step = (dx: number, dy: number) => {
-      const result = moveMaze(maze, dx, dy);
+      if (closed) return;
+      const before = { ...maze };
+      const result = moveMaze(maze, dx, dy, helped);
       if (result === 'win') {
+        finished = true;
+        this.mazeSession = undefined;
         store.complete(7);
         audio.play('win');
         this.dialog({
           title: 'Een route door het woud',
-          text: 'Voorbij de laatste poort ligt Victors sluiproute. Zijn voetstappen verraden waar je hem kunt afsnijden.',
+          text: 'Alle drie zegels passen in de uitgang. Je hebt de tandwielstanden én de muizenpatrouilles doorzien. Achter de poort ligt Victors sluiproute.',
           frame: 17,
           button: 'Achter Victor aan',
           after: () => emit('travel', { id: 8 }),
         });
         return;
       }
-      if (result === 'caught' && !helped) {
+      if (result === 'caught') {
         maze = freshMaze();
         document.querySelector('#maze-feedback')!.textContent =
-          'De muis zag je! Je staat weer bij de ingang. Bekijk zijn volgende stap voordat je de gang inloopt.';
-      } else
+          'Gevangen! Alle zegels en de as staan weer op hun beginstand. De rode markeringen tonen waar de muizen bij jouw volgende beurt komen.';
+      } else {
+        const changed = before.gear !== maze.gear ? ` As draait naar ${'ABCD'[maze.gear]}.` : '';
+        const collected =
+          before.seals !== maze.seals ? ' Zegel gevonden; je moet ook de andere zegels halen.' : '';
         document.querySelector('#maze-feedback')!.textContent =
-          result === 'wall'
-            ? 'Die weg is dicht. Zoek de hendel om de poorten om te zetten.'
-            : `Stap ${maze.moves} · poort A ${maze.lever ? 'open' : 'dicht'}, poort B ${maze.lever ? 'dicht' : 'open'}.`;
+          result === 'locked'
+            ? 'De uitgang blijft dicht: verzamel eerst alle drie zegels.'
+            : result === 'wall'
+              ? 'Die weg is dicht. Een gesloten letterpoort vraagt de juiste asstand; draai een tandwiel door opnieuw op zijn vak te stappen.'
+              : `Stap ${maze.moves}${dx === 0 && dy === 0 ? ' · gewacht' : ''}.${changed}${collected}`;
+      }
       redraw();
     };
+    redraw();
     document.querySelectorAll<HTMLButtonElement>('[data-maze]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -660,18 +719,26 @@ export class GameUI {
       ArrowLeft: [-1, 0],
       KeyD: [1, 0],
       ArrowRight: [1, 0],
+      Space: [0, 0],
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || !directions[e.code]) return;
+      if (closed || e.ctrlKey || e.metaKey || e.altKey || !directions[e.code]) return;
       e.preventDefault();
       if (!e.repeat) step(...directions[e.code]);
     };
     window.addEventListener('keydown', onKey);
-    this.modalCleanup = () => window.removeEventListener('keydown', onKey);
+    this.modalCleanup = () => {
+      if (!finished) this.mazeSession = { ...maze };
+      closed = true;
+      window.removeEventListener('keydown', onKey);
+    };
     document.querySelector('#maze-reset')!.addEventListener('click', () => {
       maze = freshMaze();
       redraw();
+      document.querySelector('#maze-feedback')!.textContent =
+        'Nieuw begin: as A, geen zegels, beide muizen op hun startvak.';
     });
+    document.querySelector('#maze-shop')!.addEventListener('click', () => this.inventory());
   }
   finale() {
     if (!canRevealGift(store.data.completed, store.data.medallions, true)) {
@@ -785,6 +852,7 @@ export class GameUI {
       const extra = INTERLUDES.find((item) => item.id === selected);
       const id = extra?.before ?? Number(selected);
       resetInterludePuzzleSessions();
+      this.mazeSession = undefined;
       store.change((s) => {
         s.completed = Array.from({ length: id - 1 }, (_, i) => i + 1);
         s.interludes.completed = INTERLUDES.filter((item) =>

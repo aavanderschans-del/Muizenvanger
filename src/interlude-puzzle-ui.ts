@@ -176,10 +176,10 @@ function openWarehouse(host: InterludePuzzleHost) {
     'interlude-puzzle',
     'Het krattenmagazijn',
     `
-    <details class="interlude-rules" ${rulesOpen()}><summary>Spelregels en tips</summary><p>Schuif <strong>vier kratten naar vier koperen doelen</strong>. Loop met WASD, pijltjes of de knoppen. Je kunt één krat tegelijk vooruit duwen; normaal nooit trekken. Let op de smalle doorgangen en maak ruimte voordat je een krat vastzet.</p>
+    <details class="interlude-rules" ${rulesOpen()}><summary>Spelregels en tips</summary><p>Schuif <strong>${warehouseGoals.length} kratten naar ${warehouseGoals.length} koperen doelen</strong>. Loop met WASD, pijltjes of de knoppen. Je kunt één krat tegelijk vooruit duwen; normaal nooit trekken. Let op de smalle doorgangen en maak ruimte voordat je een krat vastzet.</p>
     <p><strong>Ongedaan maken en opnieuw beginnen zijn altijd gratis en onbeperkt.</strong> Een verkeerde duw kan de route blokkeren, maar je raakt nooit permanent vast.</p>
     </details>${notes('warehouse', host)}<div class="interlude-grid interlude-warehouse" id="warehouse-board" style="--cols:${WAREHOUSE_BOARD[0].length}" aria-label="Krattenmagazijn"></div>
-    <p id="interlude-feedback" role="status">Vier doelen wachten. Denk ook aan de plek waar Sander voor een duw moet staan.</p>
+    <p id="interlude-feedback" role="status">${warehouseGoals.length} doelen wachten. Twee schachten en één smalle doorgang: houd ruimte om achter je kratten te komen.</p>
     <div class="interlude-direction-pad"><button class="secondary" data-step="0,-1" aria-label="Loop omhoog">↑</button><button class="secondary" data-step="-1,0" aria-label="Loop links">←</button><button class="secondary" data-step="0,1" aria-label="Loop omlaag">↓</button><button class="secondary" data-step="1,0" aria-label="Loop rechts">→</button></div>
     <div class="modal-actions"><button class="secondary" id="warehouse-undo">Ongedaan maken (Z)</button><button class="secondary" id="warehouse-reset">Begin opnieuw</button>${host.helped ? '<button class="secondary" id="warehouse-pull">Eén keer trekken</button>' : ''}</div>${footer()}`,
     true,
@@ -249,7 +249,7 @@ function openWarehouse(host: InterludePuzzleHost) {
         ? 'Daar kun je niet heen. Een krat heeft een vrij vak én ruimte voor Sander nodig.'
         : badCorner
           ? 'Hulp: er staat een krat in een dode hoek. Gebruik Ongedaan maken.'
-          : `${state.moves} stappen · ${state.pushes} duwen · ${state.crates.filter((p) => warehouseGoals.includes(p)).length} / 4 doelen.`;
+          : `${state.moves} stappen · ${state.pushes} duwen · ${state.crates.filter((p) => warehouseGoals.includes(p)).length} / ${warehouseGoals.length} doelen.`;
   };
   const revert = () => {
     const before = undo.pop();

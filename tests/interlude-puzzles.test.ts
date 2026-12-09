@@ -56,18 +56,18 @@ test('mirror help corrects two turns but still leaves five required decisions', 
   assert.equal(traceMirrors([]).won, false);
 });
 
-test('four-crate warehouse has a complete baseline route through the divider', () => {
+test('five-crate warehouse needs a long baseline route through two interlocking shafts', () => {
   const state = freshWarehouse();
-  assert.equal(state.crates.length, 4);
-  assert.equal(warehouseGoals.length, 4);
-  assert.ok(WAREHOUSE_SOLUTION.length >= 35);
+  assert.equal(state.crates.length, 5);
+  assert.equal(warehouseGoals.length, 5);
+  assert.ok(WAREHOUSE_SOLUTION.length >= 200);
   assert.equal(warehouseWon(state), false);
   for (const step of WAREHOUSE_SOLUTION) {
     const [dx, dy] = vectors[step as keyof typeof vectors];
     assert.notEqual(moveWarehouse(state, dx, dy), 'wall', `illegal step ${state.moves + 1}`);
   }
   assert.equal(warehouseWon(state), true);
-  assert.equal(state.pushes, 17);
+  assert.equal(state.pushes, 68);
   assert.equal(state.pullUsed, false, 'baseline proof cannot use paid help');
   assert.equal(state.moves, WAREHOUSE_SOLUTION.length);
 });
@@ -80,8 +80,8 @@ test('warehouse rejects walls, invalid input and blocked double pushes without m
   assert.deepEqual(state, before);
   assert.equal(moveWarehouse(state, 1, 1), 'wall');
   assert.deepEqual(state, before);
-  state.player = 4 * 8 + 2;
-  state.crates = [4 * 8 + 3, 4 * 8 + 4, 5 * 8 + 3, 5 * 8 + 4];
+  state.player = 5 * 11 + 6;
+  state.crates = [5 * 11 + 7, 5 * 11 + 8, 2 * 11 + 7, 3 * 11 + 7, 4 * 11 + 7];
   before = structuredClone(state);
   assert.equal(moveWarehouse(state, 1, 0), 'wall');
   assert.deepEqual(state, before);
@@ -89,11 +89,11 @@ test('warehouse rejects walls, invalid input and blocked double pushes without m
 
 test('warehouse rescue pull is one-use and ordinary undo can restore its snapshot', () => {
   const state = freshWarehouse();
-  state.player = 5 * 8 + 3;
-  state.crates = [5 * 8 + 2, 2 * 8 + 5, 3 * 8 + 4, 4 * 8 + 5];
+  state.player = 7 * 11 + 7;
+  state.crates = [7 * 11 + 6, 2 * 11 + 7, 3 * 11 + 7, 4 * 11 + 7, 5 * 11 + 7];
   const before = structuredClone(state);
   assert.equal(moveWarehouse(state, 1, 0, true), 'pull');
-  assert.equal(state.crates.includes(5 * 8 + 3), true);
+  assert.equal(state.crates.includes(7 * 11 + 7), true);
   assert.equal(state.pullUsed, true);
   const after = structuredClone(state);
   assert.equal(moveWarehouse(state, 1, 0, true), 'wall');
@@ -106,7 +106,7 @@ test('warehouse warns about actual floor corners, never goals or walls', () => {
   assert.equal(warehouseFloor(-1), false);
   assert.equal(warehouseFloor(0), false);
   assert.equal(warehouseDeadCorner(0), false);
-  assert.equal(warehouseDeadCorner(9), true);
+  assert.equal(warehouseDeadCorner(1 * 11 + 9), true);
   for (const goal of warehouseGoals) assert.equal(warehouseDeadCorner(goal), false);
 });
 

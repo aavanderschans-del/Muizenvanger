@@ -4,10 +4,13 @@ import {
   PUZZLES,
   MAZE,
   freshMaze,
-  mazePatrol,
+  mazePatrols,
+  mazeGateOpen,
+  mazeStateKey,
+  solveMaze,
+  MAZE_PERIOD,
   moveMaze,
   matchesPuzzle,
-  type MazeState,
 } from '../src/puzzles.ts';
 
 const permutations = (items: string[]): string[][] =>
@@ -101,82 +104,73 @@ test('elke puzzel weigert verkeerde, onvolledige, te lange en onbekende antwoord
   assert.equal(matchesPuzzle(NaN, []), false);
 });
 
-const directions = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-] as const;
-
-function safeMazeRoute() {
-  const queue: { state: MazeState; route: (readonly [number, number])[] }[] = [
-    { state: freshMaze(), route: [] },
-  ];
-  const seen = new Set<string>();
-  for (let cursor = 0; cursor < queue.length; cursor++) {
-    const { state, route } = queue[cursor];
-    const key = `${state.x},${state.y},${state.lever},${state.moves % 8}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    for (const [dx, dy] of directions) {
-      const next = { ...state };
-      const result = moveMaze(next, dx, dy);
-      if (result === 'win') return [...route, [dx, dy] as const];
-      if (result === 'move') queue.push({ state: next, route: [...route, [dx, dy] as const] });
+test('het uitgebreide doolhof vereist drie zegels, meerdere asstanden en minstens 90 beurten', () => {
+  for (const helped of [false, true]) {
+    const route = solveMaze(helped);
+    assert.ok(route);
+    assert.ok(route.length >= (helped ? 70 : 90));
+    const state = freshMaze(),
+      gears = new Set([state.gear]),
+      seals = new Set<number>();
+    for (const [index, [dx, dy]] of route.entries()) {
+      const oldMice = mazePatrols(state.moves, helped);
+      assert.equal(moveMaze(state, dx, dy, helped), index === route.length - 1 ? 'win' : 'move');
+      assert.ok(
+        ![...oldMice, ...mazePatrols(state.moves, helped)].some(
+          ([x, y]) => x === state.x && y === state.y,
+        ),
+      );
+      gears.add(state.gear);
+      seals.add(state.seals);
     }
+    assert.equal(state.seals, 7);
+    assert.equal(MAZE[state.y][state.x], 'G');
+    assert.ok(gears.size >= 3);
+    assert.ok(seals.size >= 3);
   }
-  return undefined;
-}
-
-test('BFS vindt een veilige complete doolhofroute met hendel, poort en bewegende patrouille', () => {
-  const route = safeMazeRoute();
-  assert.ok(route, 'Geen veilige route naar de vlag gevonden');
-  const state = freshMaze();
-  const cells: string[] = [];
-  for (const [index, [dx, dy]] of route.entries()) {
-    const oldMouse = mazePatrol(state.moves);
-    const result = moveMaze(state, dx, dy);
-    assert.equal(result, index === route.length - 1 ? 'win' : 'move');
-    assert.notDeepEqual([state.x, state.y], oldMouse);
-    assert.notDeepEqual([state.x, state.y], mazePatrol(state.moves));
-    cells.push(MAZE[state.y][state.x]);
-  }
-  assert.ok(cells.includes('L'));
-  assert.ok(cells.includes('A'));
-  assert.equal(cells.at(-1), 'G');
 });
-
-test('muren en ongeldige bewegingen verbruiken geen patrouillebeurt', () => {
+test('muren en ongeldige bewegingen verbruiken geen beurt, wachten wel', () => {
   const state = freshMaze();
   for (const [dx, dy] of [
     [-1, 0],
     [0, -1],
     [1, 1],
     [2, 0],
-    [0, 0],
+    [NaN, 0],
   ]) {
     assert.equal(moveMaze(state, dx, dy), 'wall');
     assert.deepEqual(state, freshMaze());
   }
+  assert.equal(moveMaze(state, 0, 0), 'move');
+  assert.equal(state.moves, 1);
+  assert.equal(state.gear, 0);
 });
-
-test('de hendel wisselt de poorten bij iedere nieuwe betreding', () => {
-  const state: MazeState = { x: 1, y: 3, lever: false, moves: 0 };
-  assert.equal(moveMaze(state, 0, 1), 'move');
-  assert.equal(state.lever, true);
-  assert.equal(moveMaze(state, 0, -1), 'move');
-  assert.equal(moveMaze(state, 0, 1), 'move');
-  assert.equal(state.lever, false);
-  assert.equal(moveMaze({ x: 3, y: 2, lever: false, moves: 0 }, 0, 1), 'wall');
-  assert.equal(moveMaze({ x: 3, y: 2, lever: true, moves: 0 }, 0, 1), 'move');
-  assert.equal(moveMaze({ x: 5, y: 3, lever: true, moves: 0 }, 0, 1), 'wall');
-  assert.equal(moveMaze({ x: 5, y: 3, lever: false, moves: 0 }, 0, 1), 'move');
+test('alle tandwielen draaien dezelfde vier standen, hulp opent twee poorten maar houdt een muis', () => {
+  const state = { ...freshMaze(), x: 6, y: 6 };
+  for (let turn = 1; turn <= 4; turn++) {
+    // Isolate axle mechanics away from the deliberately dangerous main corridor.
+    state.x = 5;
+    state.y = 1;
+    assert.equal(moveMaze(state, 0, 1), 'move');
+    assert.equal(state.gear, turn % 4);
+    assert.equal(moveMaze(state, 0, 0), 'move');
+    assert.equal(state.gear, turn % 4);
+  }
+  for (let gear = 0; gear < 4; gear++) {
+    assert.equal([...'ABCD'].filter((c) => mazeGateOpen(c, gear)).length, 1);
+    assert.equal([...'ABCD'].filter((c) => mazeGateOpen(c, gear, true)).length, 2);
+  }
+  assert.equal(mazePatrols(0).length, 2);
+  assert.equal(mazePatrols(0, true).length, 1);
 });
-
-test('de patrouille vangt op zowel haar huidige als volgende vak', () => {
-  assert.deepEqual(mazePatrol(0), [3, 5]);
-  assert.deepEqual(mazePatrol(1), [4, 5]);
-  assert.deepEqual(mazePatrol(8), mazePatrol(0));
-  assert.equal(moveMaze({ x: 2, y: 5, lever: false, moves: 0 }, 1, 0), 'caught');
-  assert.equal(moveMaze({ x: 5, y: 5, lever: false, moves: 0 }, -1, 0), 'caught');
+test('de uitgang weigert ontbrekende zegels en beide patrouilles vangen op huidig en volgend vak', () => {
+  const locked = { ...freshMaze(), x: 13, y: 10 };
+  assert.equal(moveMaze(locked, 0, 1), 'locked');
+  assert.equal(locked.moves, 0);
+  assert.equal(moveMaze({ ...freshMaze(), x: 3, y: 6 }, 1, 0), 'caught');
+  assert.equal(moveMaze({ ...freshMaze(), x: 5, y: 5 }, 0, 1), 'caught');
+  assert.equal(moveMaze({ ...freshMaze(), x: 10, y: 3 }, 0, 1), 'caught');
+  assert.deepEqual(mazePatrols(0), mazePatrols(MAZE_PERIOD));
+  assert.notEqual(mazeStateKey(freshMaze()), mazeStateKey({ ...freshMaze(), seals: 1 }));
+  assert.notEqual(mazeStateKey(freshMaze()), mazeStateKey({ ...freshMaze(), gear: 1 }));
 });

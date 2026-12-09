@@ -149,7 +149,9 @@ try {
   for (const key of WAREHOUSE_SOLUTION.slice(8)) await page.keyboard.press(keys[key]);
   assert.ok((await save(page)).interludes.completed.includes('warehouse'));
   assert.equal((await save(page)).fish, 13);
-  console.log('EXTRA warehouse baseline: complete46step17push route; undo and shop preserve board');
+  console.log(
+    'EXTRA warehouse baseline: complete244step68push route; undo and shop preserve board',
+  );
 
   await start(page, 'factory');
   await page.locator('#factory-run').click();
@@ -245,7 +247,7 @@ try {
   await stamp(mobile, true);
   assert.match(await mobile.locator('#factory-cycles').textContent(), /1 \/ 3/);
   await mobile.locator('.modal-close').tap();
-  await mobile.locator('#interact-prompt').tap();
+  await mobile.locator('[data-action="interact"]').tap();
   await mobile.locator('#factory-board').waitFor();
   assert.match(await mobile.locator('#factory-cycles').textContent(), /1 \/ 3/);
   await stamp(mobile, true);

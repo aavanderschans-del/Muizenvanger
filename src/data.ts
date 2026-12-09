@@ -1,3 +1,4 @@
+import { MAZE_HINT, MAZE_AID } from './puzzles.ts';
 export const CONFIG = {
   title: 'Sander Kat: De Grote Muizenjacht',
   giftHint: 'Een uitstekend avondmaal.',
@@ -123,12 +124,12 @@ export const CHALLENGES = [
   {
     id: 7,
     name: 'Het levende muizendoolhof',
-    goal: 'Vind de uitgang tussen de verschuivende bosroutes.',
+    goal: 'Verzamel drie zegels, bedien de tandwielas en ontwijk beide patrouilles op weg naar de uitgang.',
     requires: [6],
     reward: 'Een verborgen route naar Victor',
     kind: 'doolhof',
-    hint: 'Kijk eerst waar de doorgangen uitkomen. Een doodlopend pad kun je altijd teruglopen.',
-    aid: 'De patrouille kan je niet meer vangen.',
+    hint: MAZE_HINT,
+    aid: MAZE_AID,
   },
   {
     id: 8,
@@ -237,7 +238,7 @@ export const CHALLENGES = [
     requires: [17],
     reward: 'Medaillon 4 en Muurklimmen',
     kind: 'platform',
-    hint: 'Land op elke afwisselende laag. Spring bij de rand en gebruik de tweede sprong rond het hoogste punt. Twee lagen tegelijk halen kan niet. Vlaggen bewaren je plek.',
+    hint: 'Land op elke afwisselende laag. Spring bij de rand en gebruik de tweede sprong rond het hoogste punt. Twee lagen tegelijk halen kan niet. Er is één checkpoint halverwege; na drie verloren levens begin je dit level opnieuw.',
     aid: 'Je krijgt een hogere sprong, ruimere landingstolerantie, rustigere obstakels en meer tijd.',
   },
   {
@@ -257,7 +258,7 @@ export const CHALLENGES = [
     requires: [19],
     reward: 'Een voortgangssleutel',
     kind: 'platform',
-    hint: 'Een gammele stam valt één seconde na je eerste landing. Plan de volgende sprong vóór je landt en vertrek meteen. Alleen vlaggen zijn blijvend veilig.',
+    hint: 'Een gammele stam valt één seconde na je eerste landing. Plan de volgende sprong vóór je landt en vertrek meteen. Gebruik het enige checkpoint halverwege als rustpunt.',
     aid: 'Gammele stammen houden 1,5 seconde. Je springt hoger, landt ruimer en krijgt meer tijd; obstakels bewegen rustiger.',
   },
   {

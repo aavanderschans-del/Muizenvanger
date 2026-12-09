@@ -3,12 +3,7 @@ import assert from 'node:assert/strict';
 import { ensureTestServer } from './test-server.mjs';
 import { mkdir } from 'node:fs/promises';
 import { PUZZLES } from '../src/puzzles.ts';
-import {
-  platformWalkerPosition,
-  platformPosition,
-  platformRuntime,
-  PLATFORM_PHYSICS,
-} from '../src/platform.ts';
+import { createPlatformPilot } from './platform-pilot.ts';
 const url = process.env.SANDER_URL || 'http://127.0.0.1:3000';
 const stop = await ensureTestServer(url);
 const browser = await chromium.launch({
@@ -74,15 +69,10 @@ try {
   for (const id of ids) {
     await setKeys([]);
     await seed(id);
-    let next = 1,
-      falls = 0,
-      pauseUntil = 0,
-      steps = 0,
-      landingTarget = -1,
-      landingOffset = 0,
-      takeoffY = 0;
+    const pilot = createPlatformPilot();
+    let steps = 0;
     const visited = new Set([0]);
-    const deadline = Date.now() + 240000;
+    const deadline = Date.now() + 480000;
     while (Date.now() < deadline) {
       const s = await read();
       if (s.completed) break;
@@ -94,64 +84,9 @@ try {
       const r = s.r,
         l = s.level;
       if (r.grounded >= 0) visited.add(r.grounded);
-      if (r.falls > falls) {
-        next = r.checkpoint + 1;
-        falls = r.falls;
-        pauseUntil = Date.now() + 300;
-      }
-      if (Date.now() < pauseUntil) {
-        await setKeys([]);
-        await page.waitForTimeout(70);
-        continue;
-      }
-      // A missed high landing can leave us on an older layer below the saved flag.
-      // Climb from the layer actually underfoot instead of aiming through the ceiling.
-      if (r.grounded >= 0) next = r.grounded + 1;
-      next = Math.min(l.platforms.length - 1, Math.max(next, 1));
-      const p = l.platforms[next],
-        at = platformRuntime(p, next, r);
-      if (landingTarget !== next) {
-        landingTarget = next;
-        const walker = l.walkers?.find((w) => w.platform === next);
-        if (walker) {
-          const future = platformPosition(p, r.elapsed + 0.9),
-            mouse = platformWalkerPosition(walker, l, r.elapsed + 0.9, false);
-          landingOffset = (mouse.x >= future.x ? -1 : 1) * (p.width / 2 - 25);
-        } else landingOffset = 0;
-      }
-      at.x += landingOffset;
-      const dx = at.x - r.x,
-        dir = Math.sign(dx);
-      let jump = false;
-      if (r.grounded >= 0) {
-        const g = l.platforms[r.grounded],
-          current = platformRuntime(g, r.grounded, r),
-          edge = current.x + dir * (g.width / 2 - 28);
-        if (
-          l.walkers?.some((w) => w.platform === r.grounded) ||
-          Math.abs(r.x - edge) < 12 ||
-          Math.sign(edge - r.x) !== dir
-        )
-          jump = true;
-      } else if (l.doubleJump && r.jumps === 1) {
-        if (l.platforms.some((platform) => platform.crumbleAfter)) {
-          const rise = takeoffY - at.y,
-            flight =
-              (-r.vy +
-                Math.sqrt(Math.max(0, r.vy ** 2 + 2 * PLATFORM_PHYSICS.gravity * (at.y - r.y)))) /
-              PLATFORM_PHYSICS.gravity,
-            distanceToDeck = Math.max(0, Math.abs(dx) - p.width / 2 - 14);
-          // Keep the low final chase jumps short; save a second jump for a real gap.
-          jump =
-            rise > 150
-              ? r.vy > -50
-              : r.vy > -520 &&
-                distanceToDeck > 10 &&
-                distanceToDeck / PLATFORM_PHYSICS.sprint > flight - 0.04;
-        } else jump = r.vy > -50 && (Math.abs(dx) > 65 || r.y > at.y - 15);
-      }
-      if (jump && r.grounded >= 0) takeoffY = r.y;
-      let x = Math.abs(dx) < 18 ? 0 : dir;
+      const command = pilot(r, l);
+      let x = command.x,
+        jump = command.jump;
       if (s.mouse && Math.abs(r.x - l.goal.x) < 70 && Math.abs(r.y - l.goal.y) < 80) {
         x = Math.abs(s.mouse.x - r.x) < 35 ? 0 : Math.sign(s.mouse.x - r.x);
         jump = false;
@@ -168,7 +103,7 @@ try {
         console.log(
           'PROGRESS',
           id,
-          JSON.stringify({ next, falls, x: r.x, y: r.y, cp: r.checkpoint }),
+          JSON.stringify({ falls: r.falls, x: r.x, y: r.y, cp: r.checkpoint }),
         );
     }
     await setKeys([]);

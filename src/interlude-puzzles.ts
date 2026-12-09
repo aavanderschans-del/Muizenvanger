@@ -3,7 +3,7 @@ export const INTERLUDE_PUZZLE_HINTS: Record<InterludePuzzleId, string> = {
   mirrors:
     'Een / buigt een naar rechts lopende straal omhoog. Een \\ buigt die straal omlaag. Volg de straal vanaf links; niet iedere spiegel is nodig. De drie ontvangers moeten in dezelfde proef branden zonder rood alarm.',
   warehouse:
-    'De twee doelen linksboven zijn alleen via de smalle linkerschacht bereikbaar. Houd de doorgang onder de tussenmuur vrij en maak eerst ruimte voor de kratten. Een krat in een hoek zonder doel zit vast. Ongedaan maken is altijd gratis.',
+    'De vijf doelen liggen in de linkerschacht. Maak eerst werkruimte naast de rechter kratkolom; je moet de bovenste kratten vanaf de zijkant omlaag kunnen brengen. Laat in de onderste doorgang ruimte om achter elke krat te komen. Vul de bovenste doelen vóór de onderste, anders blokkeer je de schacht. Ongedaan maken blijft gratis.',
   factory:
     'Volg de leiding: mengen, persen, verpakken en dan de uitgang. Tel reistijd én vertraging op. De eerste machine moet op klokfase 4 openen; van mengen naar persen is twee tikken reizen.',
 };
@@ -99,14 +99,16 @@ export function traceMirrors(orientations: readonly MirrorOrientation[]) {
 }
 
 export const WAREHOUSE_BOARD = [
-  '########',
-  '#  #   #',
-  '#..# $ #',
-  '#  #$  #',
-  '#  $ $ #',
-  '# . .@ #',
-  '#      #',
-  '########',
+  '###########',
+  '#..#      #',
+  '#..# # $  #',
+  '# .# # $  #',
+  '#  # # $  #',
+  '#    # $  #',
+  '#  # # $  #',
+  '#      @  #',
+  '#         #',
+  '###########',
 ] as const;
 export interface WarehouseState {
   player: number;
@@ -178,9 +180,10 @@ export function moveWarehouse(
   state.moves++;
   return warehouseWon(state) ? 'win' : pull ? 'pull' : crate >= 0 ? 'push' : 'move';
 }
-// A separate Dijkstra search proved the shortest route: 17 pushes, 46 steps.
-// The left shaft must remain accessible while the four crates pass the divider.
-export const WAREHOUSE_SOLUTION = 'LULLDRRRRULLLDLUUDRRRURUULDDULDRDRDLULLDLLUURD';
+// Independent A* over pushes proved a minimum of 68 pushes (105,913 states).
+// This ordinary walking route uses those pushes and no rescue pull.
+export const WAREHOUSE_SOLUTION =
+  'RUUUUULULDDDDDUUUURRDLULDDDUURRDDDDLLLRRRUUUULLDDDUUURRDLULDDURRDDDDLLLULLDLUUUUUUDDDRRDDRDRRULLRRRUUULLDDUURRDLULDRRDDDLLLULLDLUUUUUDDRRDDRDRRULRRUULDRDDLLULLLDLUUUUDRRDDRRDRRULLLRRUULDRDDLLULLDLUUDRRUULLDLUUUUDDRDRRDDRDRRULLLLDLUUDRRUULLDLUUU';
 
 export type FactoryDirection = 'N' | 'E' | 'S' | 'W';
 export interface FactorySettings {

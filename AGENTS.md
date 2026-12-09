@@ -17,9 +17,11 @@ Dit project bevat zes gebieden, 24 hoofdproeven, vier extra proeven en een medai
 
 ## Architectuur en configuratie
 
-Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`. `InterludeScene.ts` en `crane.ts` beheren de havenkraan; `interlude-puzzles.ts` en `interlude-puzzle-ui.ts` de drie nieuwe puzzels, met metadata in `interludes.ts`. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
+Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`; `platform-attempt.ts` beheert compatibele pogingrecords en de drielevensregel. `InterludeScene.ts` en `crane.ts` beheren de havenkraan; `interlude-puzzles.ts` en `interlude-puzzle-ui.ts` de drie nieuwe puzzels, met metadata in `interludes.ts`. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
 
 Savekey: `sander-kat.avontuur.v1`. Wijzig het schema alleen met compatibele validatie/migratie en regressietests. Gegevens blijven lokaal. De verborgen werkbank is een lokale ontwikkelfunctie en geen beveiligingsgrens. De finale mag de hint alleen via de volledige finalevoorwaarden onthullen. De afzonderlijk voorgeschreven bordinspectie blijft intact.
+
+Springproeven 5, 8, 9, 18, 19, 20, 23 en 24 hebben elk precies één checkpoint halverwege. Na drie verloren levens begint alleen dat level opnieuw en wordt het checkpoint gewist. Levens blijven bij herladen bewaard; visjes, gekochte hulp en eerder voltooide proeven blijven behouden. Bewaak deze regels bij latere uitbreidingen.
 
 ## Proportionele ontwikkelcyclus
 
@@ -31,6 +33,7 @@ Gebruik bij grotere opdrachten waar zinvol een onafhankelijke reviewer/tester of
 
 - `npm run quality`: opmaakcontrole, ESLint, TypeScript, unit-/regressietests, productiebuild en browserroutes.
 - `npm run test:gameplay`: volledige eerste spelroute in Chromium, saves/herladen, puzzel, Rinus en mobiele joystick. De test start zelf zo nodig een lokale server en gebruikt een geïsoleerd browserprofiel.
+- `npm run test:strict`: checkpoint-/levensverlies en herladen in alle acht springproeven, plus de nieuwe doolhofroute en mobiele invoer.
 - `npm run test:interludes`: vier extra proeven met echte bediening, winkel/menuherstel en mobiele emulatie.
 - `npm run format`: bewuste opmaakwijzigingen.
 
