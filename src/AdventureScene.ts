@@ -334,7 +334,8 @@ export class AdventureScene extends Phaser.Scene {
       CONFIG.world.top + 45,
       CONFIG.world.bottom,
     );
-    if (!jumping) {
+    // Rooftop props become background scenery in Rinus's open combat arena.
+    if (!jumping && this.mode === 'explore') {
       for (const o of this.obstacles) {
         const distance = Math.hypot(this.x - o.x, this.y - o.y);
         if (distance < o.r + 19 && distance < Math.hypot(oldX - o.x, oldY - o.y)) {

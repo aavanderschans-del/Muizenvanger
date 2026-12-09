@@ -70,6 +70,8 @@ Elke overgebleven vis is **100 eindpunten** waard. Zonder uitgaven en met alle v
 
 Op kleine schermen staan een virtuele joystick en actieknoppen in beeld. Met het pijltje rechts sprint je zolang je de knop vasthoudt. De joystick stuurt ook de evenwichtsmeter. Via **Dagboek → Open je inventaris** kun je ook zonder toetsenbord bij je tas en de hints. In de instellingen kun je aanraakbesturing ook op desktop tonen. In de inventaris koop je hulp voor de huidige proef. Wisselen van tabblad pauzeert de game automatisch.
 
+Het levende muizendoolhof speel je in het doolhofvenster met WASD, pijltjestoetsen of de pijlknoppen; elke druk zet één stap. Staat alleen het bosveld in beeld, klik dan op **Start het muizendoolhof** of druk op **E** om het venster te openen.
+
 ## Opslaan
 
 Opslag gebeurt uitsluitend lokaal onder `sander-kat.avontuur.v1` in `localStorage`. Gebiedspositie en kaart worden ongeveer iedere 2,5 seconden opgeslagen; gevonden items, opgeloste uitdagingen en instellingen onmiddellijk. Een beschadigde save wordt gevalideerd en waar nodig hersteld naar veilige waarden. Bij geblokkeerde opslag kun je verder spelen; de status meldt dat bewaren niet beschikbaar is.

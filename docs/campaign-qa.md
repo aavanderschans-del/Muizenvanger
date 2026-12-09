@@ -19,3 +19,9 @@ Screenshots staan buiten de broncode in `/tmp/sander-kat-qa`; relevante desktop-
 ## Grenzen
 
 Dit is geen menselijke moeilijkheidsmeting en geen gemeten speelduur van 90 minuten. De automatische controllers mogen de spelstatus lezen om hun invoer te kiezen. Echte iOS-/Android-apparaten zijn niet getest. Direct `file://` openen is door het beleid van de beheerde Cloud-browser geblokkeerd; de volledige zelfstandige HTML is intern via HTTP gecontroleerd. Er is geen openbare publicatie of wijziging van portaaltoegang gedaan.
+
+## Reparatie besturing en doolhof — 9 december 2026
+
+Vervaagde dakdecoratie blokkeert Sander niet meer tijdens het Rinus-gevecht; buiten het gevecht blijven de gewone botsingen actief. Snelheden, sprint-/vangvensters, schade en moeilijkheidsinstellingen zijn gelijk gebleven. Het doolhof heeft een blijvende startknop/E-route, WASD/pijltjesbesturing en beter zichtbare mobiele pijlknoppen. De toetsenlistener wordt bij sluiten of wisselen van het venster verwijderd.
+
+`npm run test:reported-bugs` controleert alle vier oude blokkadeplekken, diagonaal ontwijken, de echte sluiproute 6 → doolhof 7 → Victor 8, opnieuw openen vanuit het lege veld, toetsen na sluiten en native mobiele touch. Daarnaast worden de eerste volledige spelroute, alle puzzelborden, de 53 tests en de nieuwe zelfstandige HTML opnieuw gecontroleerd. De zelfstandige test opent ook proef 7 en zet met het toetsenbord een stap. Screenshots: `rinus-free-movement-mobile.png` en `maze-start-mobile.png` in de QA-map. Deze reparatie verandert het save-schema niet.

@@ -148,7 +148,14 @@ export class CampaignScene extends Phaser.Scene {
     document.querySelector('[data-action="interact"]')!.setAttribute('aria-label', 'Onderzoeken');
     document.querySelector('.game-frame')!.classList.add('is-campaign');
     emit('campaign-active', this.id);
-    emit('prompt', '');
+    emit(
+      'prompt',
+      this.kind === 'puzzle'
+        ? this.id === 7
+          ? 'Start het muizendoolhof'
+          : 'De puzzel openen'
+        : '',
+    );
     const backdrop = this.textures.exists('regions') ? 'regions' : 'village';
     this.background = this.add
       .image(768, 512, backdrop, backdrop === 'regions' ? chapter - 1 : undefined)
@@ -386,7 +393,9 @@ export class CampaignScene extends Phaser.Scene {
     this.overlay.clear();
     if (this.kind === 'platform') this.updatePlatform(dt, helped);
     else if (this.kind === 'dive') this.updateDive(dt, helped);
-    else if (this.kind !== 'puzzle') this.updateGround(dt, helped);
+    else if (this.kind === 'puzzle') {
+      if (controls.take('interact')) emit('open', 'trial-puzzle');
+    } else this.updateGround(dt, helped);
     this.fish = this.fish.filter((fish) => {
       if (Math.hypot(this.x - fish.x, this.y - fish.y) > 65) return true;
       store.collectFish(fish.id);
@@ -811,7 +820,9 @@ export class CampaignScene extends Phaser.Scene {
     const helped = hasAssistance(this.id),
       name = CHALLENGES[this.id - 1].name;
     let detail = '';
-    if (this.kind === 'platform' && this.runner && this.level) {
+    if (this.kind === 'puzzle')
+      detail = 'Druk op E of gebruik de startknop om de puzzel te openen.';
+    else if (this.kind === 'platform' && this.runner && this.level) {
       const index = this.runner.checkpoint;
       detail = `${this.id === 19 ? `Proef ${Math.min(9, Math.floor(index / 3) + 1)} van 9 · ` : ''}Vlag ${Math.floor(index / (this.id === 18 || this.id === 23 ? 4 : 3)) + 1} · ${Math.max(0, Math.ceil(this.level.timeLimit * (helped ? 1.5 : 1) - this.elapsed))} sec · ${this.runner.falls} misstappen`;
     } else if (this.kind === 'stealth')

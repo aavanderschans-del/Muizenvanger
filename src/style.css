@@ -2466,3 +2466,11 @@ input[type='range'] {
     font-size: 0.65rem;
   }
 }
+
+.maze-rules {
+  font-size: 0.82rem;
+  margin: 0.6rem 0;
+}
+.maze-rules summary {
+  cursor: pointer;
+}

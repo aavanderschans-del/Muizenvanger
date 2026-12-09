@@ -38,6 +38,7 @@ interface Dialog {
 }
 export class GameUI {
   modal: string | null = null;
+  modalCleanup?: () => void;
   activeId = 1;
   roofTrial: number | null = null;
   dialogAfter?: () => void;
@@ -204,6 +205,8 @@ export class GameUI {
     document.body.classList.toggle('reduced-motion', s.settings.reducedMotion);
   }
   shell(name: string, title: string, content: string, wide = false) {
+    this.modalCleanup?.();
+    this.modalCleanup = undefined;
     if (!this.modal) this.previousFocus = document.activeElement as HTMLElement;
     this.modal = name;
     controls.blocked = true;
@@ -214,6 +217,8 @@ export class GameUI {
     document.querySelector<HTMLElement>('.modal button, .modal input')?.focus();
   }
   close() {
+    this.modalCleanup?.();
+    this.modalCleanup = undefined;
     const after = this.dialogAfter;
     this.dialogAfter = undefined;
     this.modal = null;
@@ -499,11 +504,11 @@ export class GameUI {
       'trial-puzzle',
       'Het levende muizendoolhof',
       `
-      <p>Leid Sander naar de vlag rechtsboven. Op de hendel wisselen poort A en B van stand. De muis doet na iedere stap één stap; loop niet op zijn huidige of volgende vak. Tegen een muur lopen telt niet. De kaart laat alles zien: plan vooruit.</p>
+      <p>Het doolhof is gestart. Beweeg met WASD, pijltjestoetsen of de pijlknoppen. Elke druk is één stap. Bereik de vlag rechtsboven.</p><details class="maze-rules"><summary>Zo werken de poorten en de muis</summary><p>De hendel met het tandwiel wisselt poort A en B van stand. De muis doet na iedere stap één stap; loop niet op zijn huidige of volgende vak. Tegen een muur lopen telt niet. De kaart laat alles zien: plan vooruit.</p></details>
       ${helped ? '<p class="aid-note">Hulp actief: de patrouille is afgeleid en kan je niet vangen.</p>' : ''}
       <div id="maze-board" class="maze-board" aria-label="Doolhof"></div>
       <div class="maze-controls"><button class="secondary" data-maze="0,-1" aria-label="Doolhof omhoog">↑</button><button class="secondary" data-maze="-1,0" aria-label="Doolhof links">←</button><button class="secondary" data-maze="0,1" aria-label="Doolhof omlaag">↓</button><button class="secondary" data-maze="1,0" aria-label="Doolhof rechts">→</button></div>
-      <p id="maze-feedback" role="status">Gouden hendel: L · groene poort: open · rode poort: dicht.</p><button class="text-button" id="maze-reset">Begin opnieuw</button>`,
+      <p id="maze-feedback" role="status">Tandwiel: hendel · groene poort: open · rode poort: dicht.</p><button class="text-button" id="maze-reset">Begin opnieuw</button>`,
     );
     const redraw = () => {
       const mouse = mazePatrol(maze.moves);
@@ -515,35 +520,55 @@ export class GameUI {
       ).join('');
     };
     redraw();
+    const step = (dx: number, dy: number) => {
+      const result = moveMaze(maze, dx, dy);
+      if (result === 'win') {
+        store.complete(7);
+        audio.play('win');
+        this.dialog({
+          title: 'Een route door het woud',
+          text: 'Voorbij de laatste poort ligt Victors sluiproute. Zijn voetstappen verraden waar je hem kunt afsnijden.',
+          frame: 17,
+          button: 'Achter Victor aan',
+          after: () => emit('travel', { id: 8 }),
+        });
+        return;
+      }
+      if (result === 'caught' && !helped) {
+        maze = freshMaze();
+        document.querySelector('#maze-feedback')!.textContent =
+          'De muis zag je! Je staat weer bij de ingang. Bekijk zijn volgende stap voordat je de gang inloopt.';
+      } else
+        document.querySelector('#maze-feedback')!.textContent =
+          result === 'wall'
+            ? 'Die weg is dicht. Zoek de hendel om de poorten om te zetten.'
+            : `Stap ${maze.moves} · poort A ${maze.lever ? 'open' : 'dicht'}, poort B ${maze.lever ? 'dicht' : 'open'}.`;
+      redraw();
+    };
     document.querySelectorAll<HTMLButtonElement>('[data-maze]').forEach(
       (b) =>
         (b.onclick = () => {
           const [dx, dy] = b.dataset.maze!.split(',').map(Number);
-          const result = moveMaze(maze, dx, dy);
-          if (result === 'win') {
-            store.complete(7);
-            audio.play('win');
-            this.dialog({
-              title: 'Een route door het woud',
-              text: 'Voorbij de laatste poort ligt Victors sluiproute. Zijn voetstappen verraden waar je hem kunt afsnijden.',
-              frame: 17,
-              button: 'Achter Victor aan',
-              after: () => emit('travel', { id: 8 }),
-            });
-            return;
-          }
-          if (result === 'caught' && !helped) {
-            maze = freshMaze();
-            document.querySelector('#maze-feedback')!.textContent =
-              'De muis zag je! Je staat weer bij de ingang. Bekijk zijn volgende stap voordat je de gang inloopt.';
-          } else
-            document.querySelector('#maze-feedback')!.textContent =
-              result === 'wall'
-                ? 'Die weg is dicht. Zoek de hendel om de poorten om te zetten.'
-                : `Stap ${maze.moves} · poort A ${maze.lever ? 'open' : 'dicht'}, poort B ${maze.lever ? 'dicht' : 'open'}.`;
-          redraw();
+          step(dx, dy);
         }),
     );
+    const directions: Record<string, [number, number]> = {
+      KeyW: [0, -1],
+      ArrowUp: [0, -1],
+      KeyS: [0, 1],
+      ArrowDown: [0, 1],
+      KeyA: [-1, 0],
+      ArrowLeft: [-1, 0],
+      KeyD: [1, 0],
+      ArrowRight: [1, 0],
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || !directions[e.code]) return;
+      e.preventDefault();
+      if (!e.repeat) step(...directions[e.code]);
+    };
+    window.addEventListener('keydown', onKey);
+    this.modalCleanup = () => window.removeEventListener('keydown', onKey);
     document.querySelector('#maze-reset')!.addEventListener('click', () => {
       maze = freshMaze();
       redraw();
