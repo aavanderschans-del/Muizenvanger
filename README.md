@@ -158,3 +158,9 @@ De zichtbare wereld en personages gebruiken gegenereerde illustraties; tekst, in
 ## Ontwerp
 
 Het [visuele concept](docs/visual-concept.png) bepaalt de terracotta-/olijfgroene wereld, papierkleurige interface, serifkoppen, koraalkleurige acties en de indeling met missie rechts. Voor bestuurbare top-down gameplay is de camera bewust hoger gezet dan in het concept. De ontwikkelde sprites en het afzonderlijk gegenereerde wereldbeeld sluiten daarbij aan.
+
+## Waslijnfinish en vangactie
+
+De waslijn telt aankomst op de zichtbare rechtersteiger als finish. Binnen dezelfde physicsstap krijgt aankomst voorrang op de sectieklok, zodat je na een geslaagde oversteek niet naar het rustpunt teruggaat. Een gewone fout vóór de steiger blijft wel bij het rustpunt herstarten.
+
+F en de vangknop bewaren een druk maximaal 160 ms om een frame- of faseovergang op te vangen. Een geldige druk wordt vóór én na de beweging/fasewissel gecontroleerd. De gouden vangcirkel gebruikt dezelfde positie en afstand als de echte controle. Muizen blijven alleen in hun bestaande vangfase kwetsbaar; in de nachtjacht blijft vangen tijdens bewegen toegestaan. Een knop met een F-label voert nu ook de vangactie uit. `npm run test:rope-capture` controleert de checkpoint-/finishfout, baasovergangen en de mobiele vangknop.

@@ -1,5 +1,6 @@
 export const BALANCE = {
   distance: 850,
+  finishProgress: 0.935,
   walkSpeed: 48,
   sprintSpeed: 70,
   secondsPerSection: 18,
@@ -114,7 +115,9 @@ export function advanceBalance(
     );
     // These safe areas match the visible start, middle and finish platforms.
     const onPlatform =
-      state.progress < 0.055 || Math.abs(state.progress - 0.5) < 0.055 || state.progress > 0.935;
+      state.progress < 0.055 ||
+      Math.abs(state.progress - 0.5) < 0.055 ||
+      state.progress >= BALANCE.finishProgress;
     if (onPlatform) {
       state.tilt = state.velocity = 0;
     } else {
@@ -135,20 +138,22 @@ export function advanceBalance(
       respawn(state);
       return 'fall';
     }
-    if (state.sectionTime >= balanceTimeLimit(assistance)) {
-      state.falls++;
-      respawn(state);
-      return 'timeout';
-    }
     if (state.checkpoint === 0 && state.progress >= 0.5) {
       state.checkpoint = 0.5;
       respawn(state);
       state.recovery = 0.5;
       return 'checkpoint';
     }
-    if (state.progress >= 1) {
+    // Arrival on the visible landing deck wins before the section timer can respawn us.
+    if (state.progress >= BALANCE.finishProgress) {
+      state.progress = 1;
       state.finished = true;
       return 'complete';
+    }
+    if (state.sectionTime >= balanceTimeLimit(assistance)) {
+      state.falls++;
+      respawn(state);
+      return 'timeout';
     }
   }
   return null;

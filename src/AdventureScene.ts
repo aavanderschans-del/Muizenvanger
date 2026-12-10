@@ -12,6 +12,7 @@ import {
 import { store, events, emit, hasAssistance } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
+import { CaptureBuffer } from './capture-input';
 
 type Target = {
   x: number;
@@ -44,6 +45,7 @@ export class AdventureScene extends Phaser.Scene {
   jumpStart = -10000;
   airJumps = 0;
   lastAttack = -10000;
+  captureInput = new CaptureBuffer();
   lastHit = -10000;
   mode: 'explore' | 'balance' | 'boss' = 'explore';
   balance = createBalanceState();
@@ -120,6 +122,7 @@ export class AdventureScene extends Phaser.Scene {
     this.lastJump = -10000;
     this.lastHit = -10000;
     this.lastAttack = -10000;
+    this.captureInput.clear();
     this.mode = 'explore';
     this.explored = new Set(store.data.explored);
     this.targets = [];
@@ -314,6 +317,7 @@ export class AdventureScene extends Phaser.Scene {
   }
   update(_time: number, delta: number) {
     if (controls.blocked) {
+      this.captureInput.clear();
       controls.actions.clear();
       return;
     }
@@ -724,6 +728,7 @@ export class AdventureScene extends Phaser.Scene {
     this.bossSecondRun = false;
     this.lastHit = -10000;
     this.lastAttack = -10000;
+    this.captureInput.clear();
     this.tweens.killTweensOf(this.hero);
     this.hero.setAlpha(1);
     this.bossPhase = 'recover';
@@ -813,7 +818,7 @@ export class AdventureScene extends Phaser.Scene {
       this.lasso.setVisible(true).setPosition(b.x, b.y - 10);
       b.setAngle(store.data.settings.reducedMotion ? 0 : Math.sin(this.bossTime * 18) * 8);
       this.fx.lineStyle(3, 0xf5df85, 0.8);
-      this.fx.strokeCircle(b.x, b.y - 30, easier ? 96 : 82);
+      this.fx.strokeCircle(b.x, b.y, easier ? 96 : 82);
       const near = Math.hypot(this.x - b.x, this.y - b.y) < (easier ? 96 : 82);
       emit('prompt', near ? 'F · Vang Rinus!' : '');
       if (this.bossTimer <= 0) {
@@ -823,6 +828,8 @@ export class AdventureScene extends Phaser.Scene {
         emit('prompt', '');
       }
     } else if (this.bossTimer <= 0) this.announceBossDash();
+    this.tryBossCapture();
+    if (this.mode !== 'boss') return;
     if (this.bossPhase !== 'stunned') this.lasso.setVisible(false);
     emit(
       'challenge-hud',
@@ -831,15 +838,22 @@ export class AdventureScene extends Phaser.Scene {
     controls.take('interact');
   }
   attack() {
-    if (this.clock - this.lastAttack < 420) return;
     this.lastAttack = this.clock;
     audio.play('attack');
+    if (this.mode === 'boss') {
+      this.captureInput.press(this.clock / 1000);
+      this.tryBossCapture();
+    }
+  }
+  tryBossCapture() {
     if (
+      this.captureInput.pending(this.clock / 1000) &&
       this.mode === 'boss' &&
       this.bossPhase === 'stunned' &&
       this.bossTimer > 0 &&
       Math.hypot(this.x - this.boss!.x, this.y - this.boss!.y) < (hasAssistance(4) ? 96 : 82)
     ) {
+      this.captureInput.clear();
       this.bossHits++;
       this.floatText(this.boss!.x, this.boss!.y, `${this.bossHits} / 3`);
       audio.play('item');
@@ -875,6 +889,7 @@ export class AdventureScene extends Phaser.Scene {
     } else store.change((s) => s.health--);
   }
   endBoss() {
+    this.captureInput.clear();
     this.mode = 'explore';
     emit('roof-trial', null);
     this.boss?.destroy();

@@ -3,6 +3,7 @@ import { CHALLENGES, CHAPTERS, challengeChapter } from './data';
 import { store, events, emit, hasAssistance } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
+import { CaptureBuffer } from './capture-input';
 import {
   campaignPlatformLevel,
   createRunner,
@@ -81,6 +82,7 @@ export class CampaignScene extends Phaser.Scene {
   jumpUntil = 0;
   lastJump = -10;
   lastAttack = -10;
+  captureInput = new CaptureBuffer();
   noise = 0;
   checkpoint = { x: 170, y: 720 };
   enemies: Enemy[] = [];
@@ -137,6 +139,7 @@ export class CampaignScene extends Phaser.Scene {
                   : 'arena';
     this.clock = this.elapsed = this.invulnerable = this.jumpUntil = 0;
     this.lastJump = this.lastAttack = -10;
+    this.captureInput.clear();
     this.noise = this.caught = this.wave = this.bossHits = this.diveTokens = this.diveFailures = 0;
     this.completed = false;
     this.nightUntil = this.nightReady = this.lastHud = this.diverBrake = 0;
@@ -426,7 +429,10 @@ export class CampaignScene extends Phaser.Scene {
       : 0;
   }
   update(_time: number, delta: number) {
-    if (controls.blocked || this.completed) return;
+    if (controls.blocked || this.completed) {
+      this.captureInput.clear();
+      return;
+    }
     const dt = Math.min(delta / 1000, 0.05);
     this.clock += dt;
     this.elapsed += dt;
@@ -458,6 +464,11 @@ export class CampaignScene extends Phaser.Scene {
   updatePlatform(dt: number, helped: boolean) {
     const level = this.level!,
       runner = this.runner!;
+    if ([8, 24].includes(this.id) && controls.take('attack')) {
+      this.captureInput.press(this.clock);
+      audio.play('attack');
+    }
+    if (this.tryPlatformCapture(helped)) return;
     const falls = runner.falls;
     const recovering = this.id === 24 && runner.invulnerable > 0.9;
     const jump = controls.take('jump') && !recovering;
@@ -623,14 +634,19 @@ export class CampaignScene extends Phaser.Scene {
       mouse.sprite.setPosition(mouse.x, mouse.y).setFlipX(Math.cos(this.clock * 4.2) < 0);
       if (runner.reached) {
         this.ghost = Math.min(this.ghost, level.goal.x - 500);
-        emit('prompt', 'Vang de muis met F');
+        emit('prompt', 'F · Vang de muis');
       }
-      if (
-        controls.take('attack') &&
-        Math.hypot(this.x - mouse.x, this.y - mouse.y) < (helped ? 110 : 77)
-      )
-        this.finish();
+      this.tryPlatformCapture(helped);
     } else if (runner.reached) this.finish();
+  }
+  tryPlatformCapture(helped: boolean) {
+    const mouse = this.targets[0];
+    if (![8, 24].includes(this.id) || !mouse || !this.captureInput.pending(this.clock))
+      return false;
+    if (Math.hypot(this.x - mouse.x, this.y - mouse.y) >= (helped ? 110 : 77)) return false;
+    this.captureInput.clear();
+    this.finish();
+    return true;
   }
   updateGround(dt: number, helped: boolean) {
     const vector = controls.vector;
@@ -649,14 +665,14 @@ export class CampaignScene extends Phaser.Scene {
     else if (this.kind === 'dark') this.updateDark(helped);
     const requestedAttack =
       controls.take('attack') || (this.kind === 'dark' && controls.take('interact'));
-    const attack = requestedAttack && this.clock - this.lastAttack > 0.38;
-    if (attack) {
+    if (requestedAttack) {
+      this.captureInput.press(this.clock);
       this.lastAttack = this.clock;
       audio.play('attack');
       this.overlay.lineStyle(5, 0xf4df8a, 0.8);
-      this.overlay.strokeCircle(this.x, this.y - 10, helped ? 105 : 82);
+      this.overlay.strokeCircle(this.x, this.y, helped ? 110 : 82);
     }
-    this.updateEnemies(dt, helped, attack);
+    this.updateEnemies(dt, helped);
     if ((this.kind === 'intercept' || this.kind === 'dark') && this.caught >= 4) this.finish();
     if (this.kind === 'traps' && this.caught >= 3) this.finish();
     if (this.kind === 'arena' && this.id !== 22 && !this.enemies.some((e) => e.alive)) {
@@ -718,16 +734,14 @@ export class CampaignScene extends Phaser.Scene {
     );
     emit('prompt', nearby ? 'Vang de muis' : '');
   }
-  updateEnemies(dt: number, helped: boolean, attack: boolean) {
+  updateEnemies(dt: number, helped: boolean) {
+    const distance = (enemy: Enemy) => Math.hypot(this.x - enemy.x, this.y - enemy.y);
     const live = this.enemies.filter((enemy) => enemy.alive);
+    const attack = this.captureInput.pending(this.clock);
     for (const enemy of live) {
-      // A night-hunt catch applies at the moment F is pressed, before the mouse can dash away.
-      if (
-        this.kind === 'dark' &&
-        attack &&
-        Math.hypot(this.x - enemy.x, this.y - enemy.y) < (helped ? 110 : 82)
-      ) {
-        this.capture(enemy);
+      // Honour a valid press before the rest timer expires or the mouse moves away.
+      if (this.tryEnemyCapture(enemy, helped, attack)) {
+        if (this.completed) return;
         continue;
       }
       enemy.time -= dt;
@@ -761,6 +775,7 @@ export class CampaignScene extends Phaser.Scene {
         const nearest = { x: oldX + dx * t, y: oldY + dy * t };
         if (this.jumpHeight < 25 && Math.hypot(nearest.x - this.x, nearest.y - this.y) < 45)
           this.damage();
+        if (controls.blocked) return;
         if (
           this.kind === 'traps' &&
           this.traps.some((trap) => Math.hypot(enemy.x - trap.x, enemy.y - trap.y) < 56)
@@ -794,24 +809,22 @@ export class CampaignScene extends Phaser.Scene {
         .setPosition(enemy.x, enemy.y)
         .setFrame(enemy.phase === 'dash' ? 7 : enemy.captain ? 9 : 6)
         .setTint(enemy.phase === 'rest' ? 0xffffff : 0xffd5c2);
-      if (
-        attack &&
-        Math.hypot(this.x - enemy.x, this.y - enemy.y) < (helped ? 110 : 82) &&
-        (this.kind === 'dark' || enemy.phase === 'rest') &&
-        (enemy.capturable || this.kind === 'traps' || this.kind === 'dark')
-      ) {
-        if (this.kind === 'traps') enemy.time = Math.max(enemy.time, 1.2);
-        else if (boss) {
-          this.bossHits++;
-          audio.play('item');
-          this.warnEnemy(enemy, helped);
-          if (this.bossHits >= 6) this.finish();
-          else if (this.bossHits % 2 === 0) {
-            this.spawnWave(1);
-            emit('toast', 'Knaagtand versnelt en roept een wachter!');
-          }
-        } else this.capture(enemy);
+      // A buffered press just before a sprint ends is checked again after the transition.
+      this.tryEnemyCapture(enemy, helped, attack);
+      if (this.completed) return;
+      if (enemy.alive && enemy.phase === 'rest' && enemy.capturable) {
+        this.overlay.lineStyle(3, 0xf3da85, 0.9);
+        this.overlay.strokeCircle(enemy.x, enemy.y, helped ? 110 : 82);
       }
+    }
+    if (['intercept', 'dark', 'traps', 'arena'].includes(this.kind)) {
+      const available = live.some(
+        (enemy) =>
+          enemy.alive &&
+          (this.kind === 'dark' || (enemy.phase === 'rest' && enemy.capturable)) &&
+          distance(enemy) < (helped ? 110 : 82),
+      );
+      emit('prompt', available ? 'F · Vang de muis' : '');
     }
     if (this.id === 22) {
       for (const [index, trap] of this.traps.entries()) {
@@ -823,6 +836,28 @@ export class CampaignScene extends Phaser.Scene {
         this.overlay.strokeCircle(trap.x, trap.y, 42);
       }
     }
+  }
+  tryEnemyCapture(enemy: Enemy, helped: boolean, attack: boolean) {
+    if (!enemy.alive || !attack) return false;
+    if (Math.hypot(this.x - enemy.x, this.y - enemy.y) >= (helped ? 110 : 82)) return false;
+    if (
+      this.kind !== 'dark' &&
+      (enemy.phase !== 'rest' || (!enemy.capturable && this.kind !== 'traps'))
+    )
+      return false;
+    this.captureInput.clear();
+    if (this.kind === 'traps') enemy.time = Math.max(enemy.time, 1.2);
+    else if (this.id === 22 && enemy === this.enemies[0]) {
+      this.bossHits++;
+      audio.play('item');
+      this.warnEnemy(enemy, helped);
+      if (this.bossHits >= 6) this.finish();
+      else if (this.bossHits % 2 === 0) {
+        this.spawnWave(1);
+        emit('toast', 'Knaagtand versnelt en roept een wachter!');
+      }
+    } else this.capture(enemy);
+    return true;
   }
   warnEnemy(enemy: Enemy, helped: boolean, following = false) {
     const boss = this.id === 22 && enemy === this.enemies[0];
@@ -910,6 +945,7 @@ export class CampaignScene extends Phaser.Scene {
     emit('toast', message);
   }
   losePlatformLife(reason: string) {
+    this.captureInput.clear();
     if (this.completed || !this.runner || !this.level) return;
     const runner = this.runner,
       level = this.level;
@@ -1056,6 +1092,7 @@ export class CampaignScene extends Phaser.Scene {
   }
   finish() {
     if (this.completed) return;
+    this.captureInput.clear();
     this.completed = true;
     controls.clear();
     const key = `challenge-${this.id}`;

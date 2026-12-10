@@ -90,7 +90,13 @@ export class GameUI {
       .forEach((b) => (b.onclick = () => this.open(b.dataset.open!)));
     document
       .querySelector('#interact-prompt')!
-      .addEventListener('click', () => controls.trigger('interact'));
+      .addEventListener('click', () =>
+        controls.trigger(
+          document.querySelector<HTMLButtonElement>('#interact-prompt')!.dataset.capture === 'true'
+            ? 'attack'
+            : 'interact',
+        ),
+      );
     document.querySelector('#sound-button')!.addEventListener('click', () => {
       audio.unlock();
       store.change((s) => (s.settings.muted = !s.settings.muted));
@@ -140,7 +146,10 @@ export class GameUI {
       const p = document.querySelector<HTMLButtonElement>('#interact-prompt')!,
         text = (e as CustomEvent).detail;
       p.hidden = !text;
-      p.querySelector('span')!.textContent = text || '';
+      const capture = typeof text === 'string' && text.startsWith('F · ');
+      p.dataset.capture = String(capture);
+      p.querySelector('kbd')!.textContent = capture ? 'F' : 'E';
+      p.querySelector('span')!.textContent = capture ? text.slice(4) : text || '';
     });
     events.addEventListener('map', (e) => {
       this.mapData = (e as CustomEvent).detail;

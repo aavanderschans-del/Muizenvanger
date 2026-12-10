@@ -143,3 +143,46 @@ test('een verdiend rustpunt blijft behouden na een nieuwe fout en veilig wachten
   assert.equal(state.progress, 0.5);
   assert.equal(state.started, false);
 });
+
+for (const helped of [false, true]) {
+  test(`de zichtbare eindsteiger wint voor de klok, ${helped ? 'met hulp' : 'zonder hulp'}`, () => {
+    const state = createBalanceState();
+    Object.assign(state, {
+      checkpoint: 0.5,
+      progress: BALANCE.finishProgress - 0.0001,
+      speed: BALANCE.walkSpeed,
+      sectionTime: balanceTimeLimit(helped) - 0.001,
+      started: true,
+      everStarted: true,
+    });
+    assert.equal(
+      advanceBalance(state, { forward: 1, steer: 0, sprint: false }, step, helped),
+      'complete',
+    );
+    assert.equal(state.finished, true);
+    assert.equal(state.progress, 1);
+    assert.equal(state.falls, 0);
+    for (let frame = 0; frame < 3000; frame++)
+      assert.equal(
+        advanceBalance(state, { forward: 0, steer: 0, sprint: false }, step, helped),
+        null,
+      );
+    assert.equal(state.progress, 1, 'a completed crossing can never respawn at the checkpoint');
+  });
+}
+
+test('na een echte val vanaf het checkpoint blijft de tweede helft uit te spelen', () => {
+  const state = createBalanceState();
+  for (let i = 0; i < 120 * 40 && !state.checkpoint; i++)
+    advanceBalance(state, steering(state), step);
+  assert.equal(state.checkpoint, 0.5);
+  Object.assign(state, { progress: 0.75, tilt: 1, started: true, recovery: 0 });
+  assert.equal(advanceBalance(state, { forward: 0, steer: 0, sprint: false }, step), 'fall');
+  const events: string[] = [];
+  for (let i = 0; i < 120 * 40 && !state.finished; i++) {
+    const event = advanceBalance(state, steering(state), step);
+    if (event) events.push(event);
+  }
+  assert.equal(state.finished, true);
+  assert.deepEqual(events, ['complete']);
+});
