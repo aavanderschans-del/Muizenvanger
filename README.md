@@ -109,6 +109,12 @@ Saves zijn gekoppeld aan browser en websiteadres. Een andere browser, privévens
 
 Bestaande saves blijven behouden. De oude pootafdruk wordt gemigreerd naar het groene blad; de nieuwe blauwe knoop is nog op het plein te vinden. Voltooide uitdagingen, vissen en medaillons worden niet gewist. De waslijn en de schoorsteenpuzzel kun je opnieuw spelen via hun gewone interactiepunten. Dat geeft geen dubbele beloningen. De moeilijkere waslijn gebruikt een apart record (`balanceV2`); oude records blijven in de save bewaard.
 
+## Geheime levelkiezer
+
+Typ tijdens het spel achter elkaar **Snellekat** (hoofdletters maken niet uit, niet in een tekstvak). Een scrollbare lijst opent met alle 24 hoofdproeven en vier extra proeven. Selecteer een proef en kies **Start deze proef**. De dakproeven starten rechtstreeks; benodigde eerdere proeven worden vrijgespeeld. Visjes, gekochte hints/hulp en eerder behaalde levels blijven behouden. De gekozen springproef start met drie levens en zonder oud checkpoint; andere pogingrecords blijven bewaard. Dit is een lokale makersfunctie.
+
+`npm run test:secret-levels` controleert de code, rechtstreekse levelwissels, voortgang en tekstvelden in desktop- en mobiele Chromium-emulatie.
+
 ## Ontwikkelmenu
 
 Open met **Ctrl + Shift + D** (ook met een Nederlands toetsenbord). Dit is een lokale werkbank voor de maker, geen beveiligde beheerdersomgeving. De maker kan:

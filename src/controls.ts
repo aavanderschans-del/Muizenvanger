@@ -1,5 +1,6 @@
 import { emit } from './state';
 import { audio } from './audio';
+import { SecretCode } from './secret-code';
 
 export type Action = 'jump' | 'interact' | 'attack' | 'special';
 class Controls {
@@ -8,6 +9,7 @@ class Controls {
   blocked = false;
   joystick = { x: 0, y: 0 };
   touchSprint = false;
+  private readonly secretCode = new SecretCode();
   constructor() {
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyD') {
@@ -16,8 +18,23 @@ class Controls {
         emit('open', 'admin');
         return;
       }
-      if ((e.target as HTMLElement)?.matches('input, textarea, select')) {
+      if ((e.target as HTMLElement)?.closest('input, textarea, select, [contenteditable="true"]')) {
+        this.secretCode.reset();
         if (e.code === 'Escape') emit('close');
+        return;
+      }
+      if (
+        !(e.target as HTMLElement)?.closest('[contenteditable="true"]') &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.isComposing &&
+        this.secretCode.feed(e.key, performance.now())
+      ) {
+        e.preventDefault();
+        this.clear();
+        emit('open', 'level-picker');
         return;
       }
       const menus: Record<string, string> = {

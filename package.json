@@ -13,7 +13,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint src tests scripts eslint.config.js",
     "typecheck": "tsc --noEmit",
-    "quality": "npm run format:check && npm run lint && npm test && npm run build && npm run test:gameplay && npm run test:rope-capture && npm run test:reported-bugs && npm run test:trial-tuning && npm run test:strict && npm run test:campaign && npm run test:interludes && npm run test:clear-play && npm run test:standalone",
+    "quality": "npm run format:check && npm run lint && npm test && npm run build && npm run test:gameplay && npm run test:rope-capture && npm run test:reported-bugs && npm run test:trial-tuning && npm run test:strict && npm run test:campaign && npm run test:interludes && npm run test:clear-play && npm run test:secret-levels && npm run test:standalone",
     "test:standalone": "node tests/standalone.mjs",
     "test:campaign": "node tests/roof-assistance.mjs && node tests/campaign-puzzles.mjs && node tests/campaign-mobile.mjs && node tests/campaign-platform.mjs && node tests/campaign-ground.mjs",
     "test:reported-bugs": "node tests/reported-bugs.mjs",
@@ -21,7 +21,8 @@
     "test:interludes": "node tests/interlude-crane.mjs && node tests/interlude-puzzles.mjs && node tests/trail-puzzle.mjs",
     "test:strict": "node tests/platform-lives.mjs && node tests/maze-hard.mjs",
     "test:rope-capture": "node tests/rope-capture.mjs",
-    "test:clear-play": "node tests/clear-play.mjs"
+    "test:clear-play": "node tests/clear-play.mjs",
+    "test:secret-levels": "node tests/secret-levels.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"

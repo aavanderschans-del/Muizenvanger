@@ -15,6 +15,7 @@ import {
 } from './data';
 import { store, events, emit } from './state';
 import { controls } from './controls';
+import { clearPlatformAttempt } from './platform-attempt';
 import { audio } from './audio';
 import { icon, sprite, escape } from './icons';
 import { guideFor } from './guide';
@@ -290,6 +291,11 @@ export class GameUI {
   open(name: string) {
     audio.unlock();
     audio.play('click');
+    if (name === 'level-picker') {
+      this.dialogAfter = undefined;
+      this.levelPicker();
+      return;
+    }
     if (this.modal === 'dialog') {
       if (name === 'settings') this.close();
       return;
@@ -869,6 +875,67 @@ export class GameUI {
         .join(' ');
     });
   }
+  levelPicker() {
+    this.shell(
+      'level-picker',
+      'Geheime levelkiezer',
+      `<p>Kies een proef en druk op Start. Je behoudt je visjes en behaalde levels; benodigde eerdere proeven worden vrijgespeeld.</p><label class="field">Wat wil je spelen?<select id="maker-level" size="9" style="width:100%;max-height:42vh">${CHALLENGES.map(
+        (c) =>
+          `${INTERLUDES.filter((item) => item.before === c.id)
+            .map((item) => `<option value="${item.id}">Extra · ${escape(item.name)}</option>`)
+            .join('')}<option value="${c.id}">${c.id}. ${escape(c.name)}</option>`,
+      ).join(
+        '',
+      )}</select></label><div class="modal-actions"><button class="primary" id="maker-start">Start deze proef</button><button class="secondary" id="maker-cancel">Terug naar het spel</button></div>`,
+    );
+    const select = document.querySelector<HTMLSelectElement>('#maker-level')!;
+    select.value = String(this.interludeId ?? this.roofTrial ?? this.activeId);
+    select.focus();
+    document
+      .querySelector('#maker-start')!
+      .addEventListener('click', () => this.startMakerTrial(select.value, true));
+    document.querySelector('#maker-cancel')!.addEventListener('click', () => this.close());
+  }
+  startMakerTrial(selected: string, preserve = false) {
+    const extra = INTERLUDES.find((item) => item.id === selected);
+    const id = extra?.before ?? Number(selected);
+    if (!Number.isInteger(id) || id < 1 || id > 24) return;
+    resetInterludePuzzleSessions();
+    this.mazeSession = undefined;
+    store.change((s) => {
+      const prior = Array.from({ length: id - 1 }, (_, i) => i + 1);
+      s.completed = preserve ? [...new Set([...s.completed, ...prior])] : prior;
+      const extras = INTERLUDES.filter((item) =>
+        extra ? item.before < id : item.before <= id,
+      ).map((item) => item.id);
+      s.interludes.completed = preserve
+        ? [...new Set([...s.interludes.completed, ...extras])]
+        : extras;
+      const clues = id > 1 ? CLUES.map((c) => c.id) : [];
+      s.clues = preserve ? [...new Set([...s.clues, ...clues])] : clues;
+      const medallions = BOSS_IDS.filter((boss) => boss < id).map(
+        (boss) => BOSS_IDS.indexOf(boss) + 1,
+      );
+      s.medallions = preserve ? [...new Set([...s.medallions, ...medallions])] : medallions;
+      s.chapter = challengeChapter(id);
+      s.skills = {
+        doubleJump: (preserve && s.skills.doubleJump) || id > 5,
+        speed: (preserve && s.skills.speed) || id > 8,
+        nightVision: (preserve && s.skills.nightVision) || id > 13,
+        wallClimb: (preserve && s.skills.wallClimb) || id > 18,
+      };
+      if (!preserve) s.finalSolved = false;
+      else clearPlatformAttempt(s.records, id);
+      s.health = 3;
+      s.introSeen = true;
+      s.checkpoint = { x: 725, y: 580 };
+    });
+    this.close();
+    if (extra) emit('start-interlude', extra.id);
+    else if (preserve) emit('maker-travel', id);
+    else emit('travel', { id, debug: true });
+    this.toast(`Checkpoint voor uitdaging ${id} geladen.`);
+  }
   admin() {
     const s = store.data;
     this.shell(
@@ -886,31 +953,7 @@ export class GameUI {
         )}</div><label class="field">Cadeauhint (pas te tonen na de volledige finale)<textarea id="admin-hint" rows="2" maxlength="500">${escape(s.giftHint)}</textarea></label><p class="build-note">De cadeauhint verschijnt voor spelers pas na alle medaillons en de eindpuzzel. Gekochte proefhulp blijft bewaard. Dit menu kan lokale testgegevens instellen.</p><button type="submit" class="primary">Instellingen bewaren ${icon('check')}</button></form>`,
     );
     document.querySelector('#admin-start')!.addEventListener('click', () => {
-      const selected = (document.querySelector('#admin-challenge') as HTMLSelectElement).value;
-      const extra = INTERLUDES.find((item) => item.id === selected);
-      const id = extra?.before ?? Number(selected);
-      resetInterludePuzzleSessions();
-      this.mazeSession = undefined;
-      store.change((s) => {
-        s.completed = Array.from({ length: id - 1 }, (_, i) => i + 1);
-        s.interludes.completed = INTERLUDES.filter((item) =>
-          extra ? item.before < id : item.before <= id,
-        ).map((item) => item.id);
-        s.clues = id > 1 ? CLUES.map((c) => c.id) : [];
-        s.medallions = BOSS_IDS.filter((boss) => boss < id).map(
-          (boss) => BOSS_IDS.indexOf(boss) + 1,
-        );
-        s.chapter = challengeChapter(id);
-        s.skills = { doubleJump: id > 5, speed: id > 8, nightVision: id > 13, wallClimb: id > 18 };
-        s.finalSolved = false;
-        s.health = 3;
-        s.introSeen = true;
-        s.checkpoint = { x: 725, y: 580 };
-      });
-      this.close();
-      if (extra) emit('start-interlude', extra.id);
-      else emit('travel', { id, debug: true });
-      this.toast(`Checkpoint voor uitdaging ${id} geladen.`);
+      this.startMakerTrial((document.querySelector('#admin-challenge') as HTMLSelectElement).value);
     });
     document.querySelector('#admin-form')!.addEventListener('submit', (e) => {
       e.preventDefault();

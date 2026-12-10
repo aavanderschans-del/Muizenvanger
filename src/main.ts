@@ -64,6 +64,28 @@ events.addEventListener('start-interlude', (e) => {
   const id = (e as CustomEvent).detail;
   if (isInterludeId(id)) startInterlude(id);
 });
+// The local maker selector can revisit any trial, including completed rooftop games.
+events.addEventListener('maker-travel', (e) => {
+  const id = (e as CustomEvent<number>).detail;
+  if (!Number.isInteger(id) || id < 1 || id > 24) return;
+  emit('interlude-active', null);
+  controls.clear();
+  emit('challenge-hud', null);
+  emit('prompt', '');
+  for (const key of ['adventure', 'campaign', 'interlude'])
+    if (game.scene.isActive(key)) game.scene.stop(key);
+  if (id > 4) game.scene.start('campaign', { id });
+  else {
+    const scene = game.scene.getScene('adventure') as AdventureScene;
+    scene.events.once(Phaser.Scenes.Events.CREATE, () => {
+      emit('campaign-active', id);
+      if (id === 2) scene.startBalance();
+      else if (id === 3) emit('open', 'chimneys');
+      else if (id === 4) scene.startBoss();
+    });
+    game.scene.start('adventure');
+  }
+});
 events.addEventListener('travel', (e) => travel((e as CustomEvent<{ id: number }>).detail.id));
 store.addEventListener('reset', () => {
   emit('interlude-active', null);
