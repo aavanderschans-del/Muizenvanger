@@ -145,3 +145,19 @@ test('oude voortgang blijft behouden bij de overstap van pootafdrukken naar vier
   assert.equal(saved.records.balance, 18);
   assert.equal(saved.clues.includes('button'), false);
 });
+
+test('nieuwe en oude standaardsaves tonen de nieuwe eindhint; eigen teksten blijven bewaard', () => {
+  const expected =
+    'Je doet je naam eer aan, het is je gelukt! Nu snel dat kado terughalen. Kijk in de BSC-kast in een plastic tas en geniet ervan.';
+  assert.equal(freshSave().giftHint, expected);
+  const saved = freshSave();
+  saved.giftHint = 'Een uitstekend avondmaal.';
+  saved.completed = [1, 2, 3, 4];
+  saved.fish = 7;
+  const migrated = validateSave(saved);
+  assert.equal(migrated.giftHint, expected);
+  assert.deepEqual(migrated.completed, saved.completed);
+  assert.equal(migrated.fish, 7);
+  saved.giftHint = 'Mijn eigen verstopplek.';
+  assert.equal(validateSave(saved).giftHint, saved.giftHint);
+});

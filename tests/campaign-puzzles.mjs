@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { ensureTestServer } from './test-server.mjs';
+import { CONFIG } from '../src/data.ts';
 import { PUZZLES, solveMaze } from '../src/puzzles.ts';
 const output = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
 await mkdir(output, { recursive: true });
@@ -80,14 +81,14 @@ try {
   for (const answer of p.answer)
     await page.getByRole('button', { name: answer, exact: true }).click();
   assert.equal((await save()).finalSolved, true);
-  assert.equal(await page.locator('.gift-hint').textContent(), 'Een uitstekend avondmaal.');
+  assert.equal(await page.locator('.gift-hint').textContent(), CONFIG.giftHint);
   assert.match(await page.locator('.final-score').textContent(), /1200/);
   await page.screenshot({ path: `${output}/campaign-finale.png`, fullPage: true });
   await page.reload();
   await page.getByRole('button', { name: 'Ik ga ervoor', exact: true }).click();
   await page.getByRole('button', { name: 'Kaart', exact: true }).click();
   await page.getByRole('button', { name: 'Naar de medaillonpuzzel', exact: true }).click();
-  assert.equal(await page.locator('.gift-hint').textContent(), 'Een uitstekend avondmaal.');
+  assert.equal(await page.locator('.gift-hint').textContent(), CONFIG.giftHint);
   assert.deepEqual(errors, []);
   console.log('FINALE solved, score and save restored');
 } finally {

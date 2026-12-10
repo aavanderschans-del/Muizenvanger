@@ -1,7 +1,8 @@
 import { MAZE_HINT, MAZE_AID } from './puzzles.ts';
 export const CONFIG = {
   title: 'Sander Kat: De Grote Muizenjacht',
-  giftHint: 'Een uitstekend avondmaal.',
+  giftHint:
+    'Je doet je naam eer aan, het is je gelukt! Nu snel dat kado terughalen. Kijk in de BSC-kast in een plastic tas en geniet ervan.',
   saveKey: 'sander-kat.avontuur.v1',
   world: { width: 1536, height: 1024, left: 220, right: 1320, top: 265, bottom: 820 },
   movement: { walk: 195, sprint: 305, sneak: 88, jumpDuration: 680, jumpCooldown: 780 },

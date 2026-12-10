@@ -128,7 +128,9 @@ export function validateSave(raw: unknown): SaveState {
   d.introSeen = s.introSeen === true;
   d.finalSolved = s.finalSolved === true;
   d.giftHint =
-    typeof s.giftHint === 'string' && s.giftHint.trim()
+    typeof s.giftHint === 'string' &&
+    s.giftHint.trim() &&
+    s.giftHint.trim() !== 'Een uitstekend avondmaal.'
       ? s.giftHint.slice(0, 500)
       : CONFIG.giftHint;
   d.playSeconds = finite(s.playSeconds, 0, 0, 10000000);
