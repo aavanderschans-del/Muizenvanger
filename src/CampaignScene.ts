@@ -4,6 +4,7 @@ import { store, events, emit, hasAssistance } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
 import { CaptureBuffer } from './capture-input';
+import { guideFor } from './guide';
 import {
   campaignPlatformLevel,
   createRunner,
@@ -44,23 +45,6 @@ type Enemy = {
 type Collectable = { sprite: Phaser.GameObjects.Image; x: number; y: number; id: number };
 const PUZZLES = new Set([7, 11, 15, 17, 21]);
 const PLATFORM_IDS = new Set([5, 8, 9, 18, 19, 20, 23, 24]);
-const INSTRUCTIONS: Record<number, string> = {
-  5: 'Een echt springparcours! Loop met A/D of de joystick, spring met spatie en sprint met Shift. Spring over de gaten en wacht tot de slingerende obstakels voorbij zijn. De enige gele vlag bewaart je plek tot je derde verloren leven. Eerst leer je het met één sprong; de dubbele sprong verdien je aan de overkant.',
-  6: 'De hond slaapt licht. Loop naar de vlag rechtsboven. Bewegen maakt geluid; sprinten maakt veel meer geluid. Houd C of Ctrl vast om te sluipen, of beweeg de joystick voorzichtig. Tijdens de luisterfase moet je stilstaan. Laat de geluidsmeter zakken voordat je verdergaat.',
-  8: 'De rode achtervolgingslijn is sneller. Sommige boomstammen liggen te hoog voor één sprong: gebruik verplicht je tweede sprong. Meer stammen schuiven heen en weer. Victor neemt de hoge route. Blijf zijn schaduw voor en gebruik je dubbele sprong: druk tijdens je sprong nogmaals op spatie. Aan het einde moet je Victor met F vangen. Hij blijft daar heen en weer rennen, dus snijd zijn bocht af.',
-  9: 'Muizen patrouilleren op de stammen en vleermuizen kruisen je sprong. Spring over de muizen heen en wacht op een vrije aanvliegroute. Spring van boot naar boot. De boten deinen en schuiven: kijk eerst waar je gaat landen. Spatie tweemaal geeft een dubbele sprong. De gele vlag is het enige checkpoint. De eerste twee fouten mag je daar hervatten; de derde zet je terug bij het begin.',
-  10: 'Vang de vier visdieven met F als je dichtbij bent. Ze maken een schijnbeweging, sprinten langs je heen en komen even op adem. Hun rode sprintbaan doet pijn: spring eroverheen en vang ze tijdens hun herstel.',
-  12: 'Sander duikt! Stuur met A/D of de joystick tussen de balken door en verzamel minstens vijf gouden alfabetstukjes. Spatie remt je val kort af. Raak je een balk, dan begint de hele duik opnieuw en verlies je alle alfabetstukjes van die poging. Je moet foutloos beneden aankomen met minstens vijf stukjes.',
-  13: 'Simon stuurt drie golven muizen op je af. Rode banen kondigen hun sprint aan. Spring om botsingen te ontwijken en gebruik F van dichtbij wanneer een muis op adem komt. Na iedere golf herstel je één hartje.',
-  14: 'Vang de vier muizen in het donker. Q geeft drie seconden nachtzicht; daarna moet het even opladen. Ga naast een muis staan en druk op F, of gebruik de vangknop op het scherm. Ook een lopende muis kun je van dichtbij vangen. Hun sprint blijft gevaarlijk.',
-  16: 'De rollen zijn omgedraaid. Lok drie muizen in de koperen vallen. Ga achter een val staan, wacht op de rode sprintbaan en spring opzij zodra de muis aanvalt. F houdt een muis kort bezig, maar alleen de vallen rekenen hem in.',
-  18: 'Elke laag is verplicht: de stammen staan te hoog om een laag over te slaan. Ontsnap via de smalle richels omhoog. Je dubbele sprong is onmisbaar. Er is één veilige vlag halverwege. Ontwijk de slingerende obstakels en bereik het luik bovenaan. Daar leer je muurklimmen voor de laatste gebieden.',
-  19: 'Negen hindernissecties achter elkaar, met maar één checkpoint halverwege de volledige route. Spring, rem en kies het juiste moment bij bewegende stammen. Na drie verloren levens moet je alle negen secties opnieuw doen. De klok blijft meetellen.',
-  20: 'Gammele stammen herken je aan hun barsten en aftelklok. Eén seconde na je eerste landing vallen ze omlaag (1,5 seconde met gekochte hulp). Start, eindplatform en het enige checkpoint blijven staan. Dit parcours combineert alles: kleine landingen, bewegende platforms, dubbele sprongen en snelle obstakels. Bereik het checkpoint halverwege en kies je moment. Muurklimmen helpt je bij de randen: druk Q dicht bij een platformrand en spring nogmaals voor één reddingssprong.',
-  22: 'Knaagtand vecht in drie fases. Lok hem naar het midden van de arena: langs de rand kan hij buiten je vangbereik uitlopen. Vang hem zes keer met F na zijn sprint. Elke tweede vangst maakt hem sneller en roept een extra wachter op. Spring over rode sprintbanen. De drie koperen vallen geven elk één keer per poging een langer vangmoment als je hem erdoorheen lokt.',
-  23: 'Je moet iedere genummerde laag gebruiken en echt op de bovenste laag landen. Ook met muurklimmen kun je geen laag overslaan. Klim langs tandwielen en slingerende gewichten. Gebruik de dubbele sprong. Druk Q dicht bij een platformrand en spring nogmaals voor één reddingssprong met je muurklimvaardigheid. De toren heeft één checkpoint halverwege. Het uurwerk wacht niet op overhaaste katten.',
-  24: 'Houd Shift of de sprintknop vast: gewoon lopen is te langzaam voor de rode laser. Die start zodra je horizontaal beweegt. Gammele stammen vallen één seconde na je landing en vleermuizen kruisen je sprongen. De Grote Pieper vlucht over de klokbalken. Houd zijn schaduw achter je, spring zo laag als nodig en bereik het laatste balkon. Daar vang je hem met F, na zijn korte omkeer. Eén laatste sprong, één laatste muis!',
-};
 
 /** Hosts reusable action rules; puzzle content stays in the DOM puzzle module. */
 export class CampaignScene extends Phaser.Scene {
@@ -109,7 +93,6 @@ export class CampaignScene extends Phaser.Scene {
   wallRescueUsed = false;
   savedCheckpoint = 0;
   platformArt: Phaser.GameObjects.Image[] = [];
-  platformLabels: (Phaser.GameObjects.Text | undefined)[] = [];
   chaseStarted = false;
   highestLayer = 0;
   walkerArt: Phaser.GameObjects.Image[] = [];
@@ -150,7 +133,6 @@ export class CampaignScene extends Phaser.Scene {
     this.enemies = [];
     this.fish = [];
     this.platformArt = [];
-    this.platformLabels = [];
     this.chaseStarted = false;
     this.highestLayer = 0;
     this.walkerArt = [];
@@ -223,11 +205,8 @@ export class CampaignScene extends Phaser.Scene {
     else
       emit('dialog', {
         title: CHALLENGES[this.id - 1].name,
-        text:
-          INSTRUCTIONS[this.id] +
-          (this.kind === 'platform'
-            ? ' Elk springlevel heeft één checkpoint halverwege. Elke val, botsing of verlopen klok kost één leven. De eerste twee keer hervat je bij het checkpoint als je dat hebt bereikt. Na drie verloren levens begint dit level helemaal opnieuw, met drie nieuwe levens. Je visjes en gekochte hulp blijven bewaard.'
-            : ''),
+        text: guideFor(this.id)!.brief,
+        details: guideFor(this.id)!.details,
         frame: [8, 10, 13, 22, 24].includes(this.id) ? 9 : 1,
         button: 'Ik ga ervoor',
       });
@@ -306,20 +285,6 @@ export class CampaignScene extends Phaser.Scene {
           .setDepth(20),
       );
     }
-    this.platformLabels = this.level.platforms.map((p, i) =>
-      p.crumbleAfter || [18, 23].includes(this.id)
-        ? this.add
-            .text(p.x, p.y - 24, p.crumbleAfter ? '1,0 s' : `Laag ${i + 1}`, {
-              fontFamily: 'DM Sans',
-              fontSize: '14px',
-              color: '#fff8dc',
-              stroke: '#493c2a',
-              strokeThickness: 3,
-            })
-            .setOrigin(0.5)
-            .setDepth(50)
-        : undefined,
-    );
     this.walkerArt = (this.level.walkers || []).map(() =>
       this.add.image(0, 0, 'sprites', 7).setDisplaySize(76, 76).setOrigin(0.5, 0.85).setDepth(65),
     );
@@ -539,16 +504,6 @@ export class CampaignScene extends Phaser.Scene {
         p.crumbleAfter && at.remaining !== null && !at.falling && !store.data.settings.reducedMotion
           ? Math.sin(runner.elapsed * 40) * (1 - at.remaining / duration) * 5
           : 0;
-      const label = this.platformLabels[i];
-      if (label)
-        label
-          .setPosition(at.x, at.y - 24)
-          .setVisible(!at.falling)
-          .setText(
-            p.crumbleAfter
-              ? `${(at.remaining ?? duration).toFixed(1).replace('.', ',')} s`
-              : `Laag ${i + 1}`,
-          );
       if (this.platformArt[i]) {
         this.platformArt[i]
           .setPosition(at.x, at.y + 16)
@@ -1062,7 +1017,7 @@ export class CampaignScene extends Phaser.Scene {
       detail = `Golf ${this.wave} / 3 · nog ${this.enemies.filter((e) => e.alive).length} muizen`;
     emit(
       'challenge-hud',
-      `<strong>${name}</strong><p class="${this.kind === 'platform' ? 'platform-status' : ''}">${detail}</p><small>${helped ? 'Gekochte hulp actief' : 'Hulp en hints: open je inventaris met I'}</small>`,
+      `<strong>${name}</strong><p class="${this.kind === 'platform' ? 'platform-status' : ''}">${detail}</p>${helped ? '<small>Gekochte hulp actief</small>' : ''}`,
     );
   }
   publishMap() {
@@ -1109,7 +1064,7 @@ export class CampaignScene extends Phaser.Scene {
     const reward = CHALLENGES[this.id - 1].reward;
     emit('dialog', {
       title: `${CHALLENGES[this.id - 1].name} — gelukt!`,
-      text: `${this.id === 18 ? 'Bij het luik trekt Sander de deur dicht. Sjors zit veilig opgesloten en geeft het vierde medaillon af.' : 'Sander poetst zijn snorharen.'} ${reward}. Je beloning en voortgang zijn opgeslagen. Visjes kun je sparen voor je eindscore of uitgeven aan hulp en hints.`,
+      text: `${guideFor(this.id)!.story} ${reward}.`,
       frame: [8, 13, 18, 22, 24].includes(this.id) ? 15 : 0,
       button: this.id === 24 ? 'Leg de medaillons neer' : 'Verder op muizenjacht',
       after: () => {

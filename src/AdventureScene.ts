@@ -13,6 +13,7 @@ import { store, events, emit, hasAssistance } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
 import { CaptureBuffer } from './capture-input';
+import { guideFor } from './guide';
 
 type Target = {
   x: number;
@@ -448,11 +449,7 @@ export class AdventureScene extends Phaser.Scene {
       this.refreshWorld();
       emit('dialog', {
         title: c.name,
-        text:
-          c.text +
-          (all
-            ? ' Alle vier de aanwijzingen zijn gevonden. Je dagboek is bijgewerkt. Bij de waslijn kun je verder.'
-            : ''),
+        text: all ? `${c.note} Volg het cadeauspoor verder over de waslijn.` : c.text,
         frame: c.frame,
         sheet: c.sheet,
         after: () => {
@@ -472,7 +469,8 @@ export class AdventureScene extends Phaser.Scene {
       }
       emit('dialog', {
         title: 'De wiebelende waslijnen',
-        text: `Loop zelf vooruit met W of ↑. A/D of ←/→ houdt je in evenwicht; S of ↓ laat je terugstappen. Stappen laten de lijn wiebelen: laat W los om te remmen, vooral op de slappe stukken en bij aangekondigde windstoten. Op mobiel: joystick omhoog om te lopen, opzij om bij te sturen. Bereik elke vlag binnen ${BALANCE.secondsPerSection} seconden (${BALANCE.assistedSecondsPerSection} met hulp). Halverwege kun je veilig landen. E verlaat de proef.`,
+        text: guideFor(2)!.brief,
+        details: guideFor(2)!.details,
         frame: 4,
         button: 'Op de waslijn',
         after: () => this.startBalance(),
@@ -488,7 +486,8 @@ export class AdventureScene extends Phaser.Scene {
     if (target.type === 'boss')
       emit('dialog', {
         title: '“Vang me dan, sportkat!”',
-        text: 'Rinus schiet langs je heen. De rode baan kondigt zijn sprint aan: stap opzij of spring op het juiste moment. Soms volgt een tweede aangekondigde sprint. Achtervolg hem en druk vlakbij op F zodra hij duizelig is: het vangmoment is kort. Drie vangmomenten zijn genoeg.',
+        text: guideFor(4)!.brief,
+        details: guideFor(4)!.details,
         frame: 6,
         button: 'De jacht begint',
         after: () => this.startBoss(),
@@ -496,7 +495,7 @@ export class AdventureScene extends Phaser.Scene {
     if (target.type === 'next')
       emit('dialog', {
         title: 'Een medaillon rijker.',
-        text: 'Rinus is ingerekend. Achter de daken begint Het Wilde Woud. Neem je medaillon en je dagboek mee: de volgende muis wacht tussen de bomen.',
+        text: guideFor(4)!.story,
         frame: 15,
         button: 'Naar Het Wilde Woud',
         after: () => emit('travel', { id: 5 }),
@@ -686,7 +685,7 @@ export class AdventureScene extends Phaser.Scene {
       audio.play('win');
       emit('dialog', {
         title: 'Op vier stevige pootjes.',
-        text: 'De overkant! Je hebt de wind en de wiebelende lijn getrotseerd. Onderzoek nu de vier schoorstenen. De gekleurde voorwerpen in je dagboek vertellen in welke volgorde ze moeten klinken.',
+        text: guideFor(2)!.story,
         frame: 4,
         button: 'Op naar de schoorstenen',
       });
@@ -910,7 +909,7 @@ export class AdventureScene extends Phaser.Scene {
     audio.play('win');
     emit('dialog', {
       title: 'Rinus gevangen!',
-      text: '“Goed dan. Jij wint deze ronde.” Rinus overhandigt het eerste medaillon. De volgende muis vlucht Het Wilde Woud in. Tijd om de daken achter je te laten.',
+      text: guideFor(4)!.story,
       frame: 15,
       button: 'Naar Het Wilde Woud',
       after: () => emit('travel', { id: 5 }),

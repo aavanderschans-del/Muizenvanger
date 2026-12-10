@@ -117,7 +117,7 @@ try {
     [9, 2, 'crane'],
     [11, 2, 'warehouse'],
     [14, 3, 'mirror'],
-    [21, 4, 'factory'],
+    [21, 4, 'trail'],
   ]) {
     await page.evaluate(
       ({ completed, chapter }) => {
@@ -139,7 +139,9 @@ try {
       await page.keyboard.press('e');
       await page.locator(`#${board}-board`).waitFor();
       assert.match(
-        await page.locator('.interlude-art').evaluate((el) => getComputedStyle(el).backgroundImage),
+        await page
+          .locator('.interlude-illustration .sprite')
+          .evaluate((el) => getComputedStyle(el).backgroundImage),
         /^url\("?data:image\/png/,
       );
     }

@@ -17,7 +17,7 @@ Dit project bevat zes gebieden, 24 hoofdproeven, vier extra proeven en een medai
 
 ## Architectuur en configuratie
 
-Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`; `platform-attempt.ts` beheert compatibele pogingrecords en de drielevensregel. `InterludeScene.ts` en `crane.ts` beheren de havenkraan; `interlude-puzzles.ts` en `interlude-puzzle-ui.ts` de drie nieuwe puzzels, met metadata in `interludes.ts`. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
+Phaser 3 + TypeScript + Vite, zonder backend. `data.ts` beheert de configuratie, hoofdstukken en dependency map. `state.ts` beheert validatie, lokale saves en eenmalige beloningen. `controls.ts` beheert invoer. `AdventureScene.ts` beheert het Dakendorp, de waslijn en Rinus. `CampaignScene.ts` beheert de overige actieproeven met herbruikbare regels uit `platform.ts`; `platform-attempt.ts` beheert compatibele pogingrecords en de drielevensregel. `InterludeScene.ts` en `crane.ts` beheren de havenkraan; `interlude-puzzles.ts` en `interlude-puzzle-ui.ts` de spiegels en kratten, met het exacte referentiebord in `warehouse-board.ts`. `trail-puzzle.ts` en `trail-puzzle-ui.ts` beheren het spoorbord; de interne save-ID blijft `factory` voor compatibiliteit. Metadata staat in `interludes.ts`. `guide.ts` beheert de korte introducties, gratis volledige spelregels en cadeaubruggen; `guide-view.ts` de optionele weergave. `puzzles.ts` bevat de detectiveborden en medaillonpuzzel. `economy.ts` beheert prijzen, beloningen en score. `ui.ts` beheert DOM-interface en menu's. Houd nieuwe gebiedscontent modulair; maak geen extra mega-scene van alle zes gebieden.
 
 Savekey: `sander-kat.avontuur.v1`. Wijzig het schema alleen met compatibele validatie/migratie en regressietests. Gegevens blijven lokaal. De verborgen werkbank is een lokale ontwikkelfunctie en geen beveiligingsgrens. De finale mag de hint alleen via de volledige finalevoorwaarden onthullen. De afzonderlijk voorgeschreven bordinspectie blijft intact.
 
@@ -40,6 +40,8 @@ Gebruik bij grotere opdrachten waar zinvol een onafhankelijke reviewer/tester of
 Gebruik alleen passende tools: Prettier, ESLint, TypeScript, Node's ingebouwde testrunner en Playwright. Voeg Vitest, jscpd, Knip, Lighthouse of hooks pas toe bij aangetoonde meerwaarde. Verzwak geen tests of controles om een fout te verbergen. CI voert de relevante kwaliteitscontroles en de spelroute uit.
 
 Na wijzigingen in zichtbaar gedrag: open de echte app, controleer desktop en mobiel, toetsenbord en joystick, menu's, console, opslag/herstel en relevante randgevallen. Bewaar testbeelden buiten de broncode en beoordeel ze visueel. Rapporteer concreet wat wel/niet is getest en welke beperkingen overblijven.
+
+Houd introducties bij twee of drie korte zinnen en volledige spelregels opvraagbaar. Zet geen tekstlabels boven boomstammen; behoud visuele waarschuwingen voor gevaar. Bewaar echte puzzelaanwijzingen en de finalevoorwaarden. Verander de exacte Sokoban-referentie niet ongemerkt.
 
 ## Game en beelden
 

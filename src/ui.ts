@@ -17,6 +17,8 @@ import { store, events, emit } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
 import { icon, sprite, escape } from './icons';
+import { guideFor } from './guide';
+import { guideDetails, guideIntro, guideParagraphs } from './guide-view';
 import { HINT_COST, HELP_COST, finalScore } from './economy';
 import {
   PUZZLES,
@@ -37,6 +39,7 @@ import { openInterludePuzzle, resetInterludePuzzleSessions } from './interlude-p
 interface Dialog {
   title: string;
   text: string;
+  details?: readonly string[];
   frame?: number;
   sheet?: string;
   button?: string;
@@ -222,11 +225,12 @@ export class GameUI {
       <div class="chapter-title"><span class="chapter-icon">${icon('location')}</span><h1>${chapter.name}</h1></div><div class="chapter-meta"><span>Hoofdstuk ${s.chapter + 1} van 6</span><span class="sun-mark" aria-hidden="true">${icon('sun')}</span></div>
       <div class="panel-rule"></div>
       <section class="objective"><div class="objective-title">${icon(selectedDone ? 'check' : 'target')}<h2>${selected?.name || 'Het cadeau is terecht!'}</h2></div><p>${selected?.goal || 'Leg je medaillons in de toren om het laatste geheim te onthullen.'}</p></section>
-      <div class="clue-list">${s.chapter === 0 && n === 0 ? CLUES.map((c) => `<div class="clue-row ${s.clues.includes(c.id) ? 'found' : ''}" style="--clue-color:${CLUE_COLORS[c.color]}">${sprite(c.frame, '', c.sheet)}<span>${c.name}</span><span class="check-box">${s.clues.includes(c.id) ? icon('check') : ''}</span></div>`).join('') : `<div class="mission-illustration">${sprite(done === total ? 15 : s.chapter === 0 && n === 3 ? 6 : 1)}</div><p class="mission-tip">${s.chapter === 0 && n === 1 ? 'Loop vooruit en stuur tegelijk bij. Rem af voor windstoten, maar bereik elke vlag op tijd.' : s.chapter === 0 && n === 2 ? 'Combineer de vier briefjes in je dagboek. Onderzoek de schoorstenen.' : s.chapter === 0 && n === 3 ? 'Wijk uit voor de rode baan. Achtervolg Rinus na zijn sprint: het vangmoment is kort.' : s.chapter === 0 && n === 4 ? 'Het Wilde Woud is open. Reis verder via de oostelijke brug of kies proef 5 op de kaart.' : 'Bestudeer het patroon. Gebruik de kaart om oude proeven opnieuw te spelen.'}</p>`}</div>
+      <div class="clue-list">${s.chapter === 0 && n === 0 ? CLUES.map((c) => `<div class="clue-row ${s.clues.includes(c.id) ? 'found' : ''}" style="--clue-color:${CLUE_COLORS[c.color]}">${sprite(c.frame, '', c.sheet)}<span>${c.name}</span><span class="check-box">${s.clues.includes(c.id) ? icon('check') : ''}</span></div>`).join('') : `<div class="mission-illustration">${sprite(done === total ? 15 : s.chapter === 0 && n === 3 ? 6 : 1)}</div><p class="mission-tip">${selectedDone ? escape(guideFor(extra?.id ?? this.activeId)?.story || 'Een spoor dichter bij het cadeau.') : `Volgend spoor: ${escape(selected?.reward || 'het verdwenen cadeau')}.`}</p>`}</div>
       <div class="chapter-progress"><h3>Hoofdstukvoortgang</h3><div class="progress-track">${chapterChallenges.map((c) => `<button aria-label="Uitdaging ${c.id}: ${c.name}${s.completed.includes(c.id) ? ', voltooid' : ''}" data-challenge-info="${c.id}" class="progress-step ${s.completed.includes(c.id) ? 'done' : this.activeId === c.id ? 'current' : ''}">${s.completed.includes(c.id) ? icon('check') : c.id}</button>`).join('')}</div><span>${done} van ${total} uitdagingen voltooid</span></div>
       ${extras.map((item) => `<button class="journal-link extra-trial ${this.interludeId === item.id ? 'selected' : ''}" data-interlude="${item.id}" ${!s.completed.includes(item.before - 1) ? 'disabled' : ''}>${icon(s.interludes.completed.includes(item.id) ? 'check' : 'sparkle')} Extra: ${item.name}</button>`).join('')}
-      <button class="journal-link" data-journal>${icon('book')} Bekijk je dagboek ${icon('arrow')}</button>
+      <button class="journal-link" data-guide>${icon('book')} Speluitleg</button><button class="journal-link" data-journal>${icon('book')} Bekijk je dagboek ${icon('arrow')}</button>
       ${(extra ? extra.id !== 'crane' : [7, 11, 15, 17, 21].includes(this.activeId)) ? '<button class="journal-link" data-trial>Open deze puzzel</button>' : ''}<button class="journal-link" data-aid>${sprite(14)} Hints & hulp · ${s.fish} visjes</button>`;
+    document.querySelector('[data-guide]')!.addEventListener('click', () => this.spelUitleg());
     document.querySelector('[data-journal]')!.addEventListener('click', () => this.open('journal'));
     document
       .querySelector('[data-trial]')
@@ -298,6 +302,7 @@ export class GameUI {
     else if (name === 'inventory') this.inventory();
     else if (name === 'map') this.worldMap();
     else if (name === 'admin') this.admin();
+    else if (name === 'guide') this.spelUitleg();
     else if (name === 'chimneys') this.chimneys();
     else if (name === 'trial-puzzle') this.trialPuzzle();
     else if (name === 'finale') this.finale();
@@ -308,14 +313,18 @@ export class GameUI {
     this.shell(
       'dialog',
       escape(d.title),
-      `<div class="dialog-art">${sprite(d.frame ?? 0, '', d.sheet)}</div><p class="dialog-text">${escape(d.text)}</p><button class="primary dialog-continue">${escape(d.button || 'Verder op pad')} ${icon('arrow')}</button>`,
+      ` ${d.details?.length ? '' : `<div class="dialog-art">${sprite(d.frame ?? 0, '', d.sheet)}</div>`}<p class="dialog-text">${escape(d.text)}</p>${guideDetails(d.details)}<button class="primary dialog-continue">${escape(d.button || 'Verder op pad')} ${icon('arrow')}</button>`,
     );
     document.querySelector('.dialog-continue')!.addEventListener('click', () => this.close());
   }
   intro() {
     this.dialog({
       title: 'Het cadeau is verdwenen.',
-      text: 'Even rust na een lange stagedag. Dan: geritsel, kleine pootjes en een lege plek op tafel. Het cadeau is weg. Er ligt een briefje: “Vier kleuren wijzen de weg. Zoek ons maar op de daken! — Rinus.” Sander trekt rustig zijn laarzen aan. Tijd voor een muizenjacht. Bewaar je visjes: ze betalen hints en hulp bij moeilijke proeven. Elke overgebleven vis is aan het einde 100 punten waard.',
+      text: 'De muizen hebben Sanders cadeau verstopt. Volg hun aanwijzingen door zes gebieden en verzamel de zes medaillons. Spaar je visjes of gebruik ze voor hints en hulp.',
+      details: [
+        'Zoek eerst de vier gekleurde voorwerpen op het plein. E onderzoekt een voorwerp; in het dagboek blijven alle gevonden aanwijzingen bewaard.',
+        'Een hint kost twee visjes, hulp bij een proef drie. Elke overgebleven vis is aan het einde honderd punten waard. De kaart laat je terugreizen naar eerdere proeven.',
+      ],
       frame: 0,
       button: 'Begin de jacht',
       after: () => {
@@ -346,7 +355,7 @@ export class GameUI {
       .join('')}</div>`;
     let body = '';
     if (tab === 'clues')
-      body = `<p class="muted">Een goede speurder bewaart elk detail.</p><div class="journal-entries">${CLUES.map((c) => `<article class="journal-entry ${s.clues.includes(c.id) ? '' : 'undiscovered'}">${sprite(c.frame, '', c.sheet)}<div><h3>${s.clues.includes(c.id) ? c.name : 'Een spoor om te vinden'}</h3><p>${s.clues.includes(c.id) ? escape(c.note) : 'Verken het Dakendorp. Ook een slimme dief laat sporen achter.'}</p></div>${s.clues.includes(c.id) ? icon('check') : icon('lock')}</article>`).join('')}${s.completed.includes(3) ? '<article class="journal-entry"><div><h3>Codefragment 1</h3><p>Het blad wijst de weg. Bewaar dit voor de medaillonpuzzel in de Klokkentoren.</p></div></article>' : ''}</div>`;
+      body = `<p class="muted">Samen wijzen deze sporen de weg naar je cadeau.</p><div class="journal-entries">${CLUES.map((c) => `<article class="journal-entry ${s.clues.includes(c.id) ? '' : 'undiscovered'}">${sprite(c.frame, '', c.sheet)}<div><h3>${s.clues.includes(c.id) ? c.name : 'Een spoor om te vinden'}</h3><p>${s.clues.includes(c.id) ? escape(c.note) : 'Verken het Dakendorp. Ook een slimme dief laat sporen achter.'}</p></div>${s.clues.includes(c.id) ? icon('check') : icon('lock')}</article>`).join('')}${s.completed.includes(3) ? '<article class="journal-entry"><div><h3>Codefragment 1</h3><p>Het blad wijst de weg. Bewaar dit voor de medaillonpuzzel in de Klokkentoren.</p></div></article>' : ''}</div>`;
     if (tab === 'clues')
       body += `<div class="journal-entries">${s.worldClues
         .filter((note) => WORLD_NOTES[note])
@@ -355,6 +364,8 @@ export class GameUI {
             `<article class="journal-entry"><div><h3>Een bewaard spoor</h3><p>${escape(WORLD_NOTES[note])}</p></div></article>`,
         )
         .join('')}</div>`;
+    if (tab === 'clues')
+      body += `<details class="trail-journal"><summary>De route naar het cadeau · ${s.completed.length + s.interludes.completed.length} gevonden sporen</summary>${s.completed.map((id) => `<article class="journal-entry"><div><h3>${escape(CHALLENGES[id - 1].name)}</h3><p>${escape(guideFor(id)?.story || '')}</p></div></article>`).join('')}${s.interludes.completed.map((id) => `<article class="journal-entry"><div><h3>${escape(INTERLUDES.find((item) => item.id === id)!.name)}</h3><p>${escape(guideFor(id)?.story || '')}</p></div></article>`).join('')}</details>`;
     if (tab === 'wanted')
       body = `<div class="wanted-list">${CHAPTERS.map((c, i) => `<article>${sprite(i === 0 && s.medallions.includes(1) ? 8 : i === 2 ? 9 : 6)}<div><h3>${c.mouse}</h3><p>${c.name}</p><small>${s.medallions.includes(i + 1) ? 'Gevangen' : chapterUnlocked(i, s.completed) ? 'Nog op vrije voeten' : 'Gebied nog afgesloten'}</small></div>${s.medallions.includes(i + 1) ? icon('check') : ''}</article>`).join('')}</div>`;
     if (tab === 'records')
@@ -386,7 +397,7 @@ export class GameUI {
       'Wat zit er in je tas?',
       `
       <div class="inventory-summary"><div>${sprite(14)}<strong>${s.fish}</strong><span>visjes</span></div><div>${sprite(15)}<strong>${s.medallions.length} / 6</strong><span>medaillons</span></div><div>${sprite(17)}<strong>${s.completed.length + s.interludes.completed.length} / 28</strong><span>proeven</span></div></div>
-      <p>Visjes zijn schaars: één per nieuwe proef, één extra per gevangen hoofdbaas en twee te vinden per gebied. Met de vier extra proeven zijn er maximaal 46 visjes te verdienen. Opnieuw spelen geeft geen nieuwe beloning. Elke overgebleven vis is aan het einde <strong>100 punten</strong> waard. Je huidige mogelijke eindscore: <strong>${finalScore(s)}</strong>.</p>
+      <p>Een hint kost ${HINT_COST} visjes, hulp ${HELP_COST}. Elke overgebleven vis is aan het einde <strong>100 punten</strong> waard.</p><details class="full-guide"><summary>Visjes en eindscore</summary><p>Je verdient één vis per nieuwe proef, één extra per hoofdbaas en twee te vinden per gebied: maximaal 46. Opnieuw spelen geeft geen nieuwe beloning. Je huidige mogelijke eindscore: <strong>${finalScore(s)}</strong>.</p></details>
       <h3>${extra ? 'Extra proef' : c.id}. ${c.name}</h3>${helped && c.id === 1 ? '<p class="aid-note">Groen blad: links op het plein. Blauwe knoop: bij de middelste schoorstenen bovenaan. Gele veer: rechtsonder. Rode sjaal: rechtsboven bij de gevel.</p>' : ''}
       <div class="hint-shop"><div><h3>Een aanwijzing</h3><p>${hinted ? 'Je hebt deze hint al gekocht. Opnieuw lezen is gratis.' : `Een hint kost ${HINT_COST} visjes.`}</p></div><button id="buy-hint" class="secondary" ${!hinted && s.fish < HINT_COST ? 'disabled' : ''}>${hinted ? 'Lees hint' : `${HINT_COST} visjes · Hint`}</button></div>
       <div class="hint-shop"><div><h3>Hulp bij deze proef</h3><p>${escape(c.aid)} ${helped ? 'Actief bij elke volgende poging.' : `Kost ${HELP_COST} visjes, één keer voor deze proef. Hulp blijft bewaard.`}</p></div><button id="buy-help" class="secondary" ${helped || s.fish < HELP_COST ? 'disabled' : ''}>${helped ? 'Hulp actief' : `${HELP_COST} visjes · Maak makkelijker`}</button></div>
@@ -426,12 +437,33 @@ export class GameUI {
       this.toast('Hulp gekocht. Deze blijft actief, ook als je opnieuw probeert.');
     });
   }
+  spelUitleg() {
+    const id = this.interludeId ?? this.roofTrial ?? this.activeId;
+    const guide = guideFor(id);
+    if (!guide) return;
+    const title =
+      typeof id === 'number'
+        ? CHALLENGES[id - 1].name
+        : INTERLUDES.find((item) => item.id === id)!.name;
+    this.shell(
+      'guide',
+      `Speluitleg · ${escape(title)}`,
+      `<p class="game-brief">${escape(guide.brief)}</p>${guideParagraphs(guide.details)}<button class="primary" id="guide-return">Verder spelen</button>`,
+    );
+    document.querySelector('#guide-return')!.addEventListener('click', () => {
+      if (this.interludeId && this.interludeId !== 'crane') this.interludePuzzle(this.interludeId);
+      else if ([7, 11, 15, 17, 21].includes(this.activeId) && !this.interludeId) this.trialPuzzle();
+      else if (this.activeId === 3 && store.data.chapter === 0) this.chimneys();
+      else this.close();
+    });
+  }
   settings() {
     this.shell(
       'settings',
       'Even op adem komen',
-      `<p class="muted">Je avontuur staat op pauze. Je voortgang wordt automatisch bewaard.</p><div class="settings-list"><label><span>Geluid</span><input id="mute" type="checkbox" ${store.data.settings.muted ? '' : 'checked'} aria-label="Geluid ingeschakeld" /></label><label><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${store.data.settings.volume * 100}" /></label><label><span>Aanraakbesturing altijd tonen</span><input id="mobile-toggle" type="checkbox" ${store.data.settings.mobileControls ? 'checked' : ''}/></label><label><span>Minder beweging</span><input id="motion-toggle" type="checkbox" ${store.data.settings.reducedMotion ? 'checked' : ''}/></label></div><p>Hints en hulp koop je met visjes in je inventaris. Elke overgebleven vis telt voor 100 eindpunten.</p><button class="secondary" id="settings-inventory">Hints & hulp bekijken</button><details class="help-details"><summary>Alle toetsen & tips</summary><p>WASD / pijltjes: bewegen · Spatie: springen · Shift: sprinten · Ctrl of C: sluipen · E: onderzoeken · F: vangen · Q: vaardigheid · I: inventaris · J: dagboek · M: kaart · Esc: pauze.</p><p>Op mobiel stuur je met de joystick links en gebruik je de actieknoppen rechts. Op de waslijn duw je omhoog om te lopen en opzij om bij te sturen. Loslaten remt af; snel lopen laat de lijn sterker wiebelen.</p></details><div class="modal-actions"><button class="primary" id="resume">Verder op pad ${icon('arrow')}</button><button class="text-button" id="restart">Nieuw avontuur</button></div>`,
+      `<p class="muted">Je avontuur staat op pauze. Je voortgang wordt automatisch bewaard.</p><div class="settings-list"><label><span>Geluid</span><input id="mute" type="checkbox" ${store.data.settings.muted ? '' : 'checked'} aria-label="Geluid ingeschakeld" /></label><label><span>Volume</span><input id="volume" type="range" min="0" max="100" value="${store.data.settings.volume * 100}" /></label><label><span>Aanraakbesturing altijd tonen</span><input id="mobile-toggle" type="checkbox" ${store.data.settings.mobileControls ? 'checked' : ''}/></label><label><span>Minder beweging</span><input id="motion-toggle" type="checkbox" ${store.data.settings.reducedMotion ? 'checked' : ''}/></label></div><p>Hints en hulp koop je met visjes in je inventaris. Elke overgebleven vis telt voor 100 eindpunten.</p><button class="secondary" id="settings-guide">Speluitleg voor deze proef</button><button class="secondary" id="settings-inventory">Hints & hulp bekijken</button><details class="help-details"><summary>Alle toetsen & tips</summary><p>WASD / pijltjes: bewegen · Spatie: springen · Shift: sprinten · Ctrl of C: sluipen · E: onderzoeken · F: vangen · Q: vaardigheid · I: inventaris · J: dagboek · M: kaart · Esc: pauze.</p><p>Op mobiel stuur je met de joystick links en gebruik je de actieknoppen rechts. Op de waslijn duw je omhoog om te lopen en opzij om bij te sturen. Loslaten remt af; snel lopen laat de lijn sterker wiebelen.</p></details><div class="modal-actions"><button class="primary" id="resume">Verder op pad ${icon('arrow')}</button><button class="text-button" id="restart">Nieuw avontuur</button></div>`,
     );
+    document.querySelector('#settings-guide')!.addEventListener('click', () => this.spelUitleg());
     document
       .querySelector('#settings-inventory')!
       .addEventListener('click', () => this.inventory());
@@ -520,7 +552,7 @@ export class GameUI {
         this.shell(
           name,
           title,
-          `<div class="interlude-illustration">${sprite(id === 'mirrors' ? 1 : id === 'factory' ? 2 : 3, '', 'interludeArt')}</div>` +
+          `<div class="interlude-illustration">${id === 'factory' ? sprite(17) : sprite(id === 'mirrors' ? 1 : 3, '', 'interludeArt')}</div>` +
             html,
           wide,
         ),
@@ -533,7 +565,7 @@ export class GameUI {
         audio.play('win');
         this.dialog({
           title: `${meta.name} — gelukt!`,
-          text: `${meta.reward}. Je voortgang is opgeslagen. De route gaat verder.`,
+          text: `${guideFor(won)!.story} ${meta.reward}.`,
           frame: 17,
           button: 'Verder op jacht',
           after: () => emit('travel', { id: meta.before }),
@@ -554,7 +586,7 @@ export class GameUI {
       const id = this.activeId;
       this.dialog({
         title: 'Goed speurwerk!',
-        text: p.success,
+        text: guideFor(id)?.story || p.success,
         frame: 17,
         button: 'Verder op jacht',
         after: () => emit('travel', { id: id + 1 }),
@@ -569,7 +601,7 @@ export class GameUI {
       'trial-puzzle',
       p.title,
       `
-      <p>${escape(p.intro)}</p><ul class="puzzle-notes">${p.notes.map((n) => `<li>${escape(n)}</li>`).join('')}</ul>
+      ${guideIntro(id) || `<p>${escape(p.intro)}</p>`}<ul class="puzzle-notes">${p.notes.map((n) => `<li>${escape(n)}</li>`).join('')}</ul>
       ${hintBought ? `<p class="aid-note">Hulp actief: de eerste keuze is ${escape(p.answer[0])}. Onjuiste tussenstappen worden meteen gemeld.</p>` : ''}
       <div class="puzzle-choices">${p.choices.map((choice, i) => `<button class="secondary" data-puzzle-choice="${i}">${escape(choice)}</button>`).join('')}</div>
       <div class="sequence-slots" id="trial-sequence"></div><p id="trial-feedback" role="status">Kies ${p.answer.length === 1 ? 'je antwoord.' : `${p.answer.length} symbolen in volgorde.`}</p>
@@ -618,12 +650,11 @@ export class GameUI {
     this.shell(
       'trial-puzzle',
       'Het levende muizendoolhof',
-      `<p class="maze-objective"><strong>Verzamel zegels 1, 2 en 3 en bereik dan de vlag.</strong> Loop met WASD, pijlen of de knoppen. Plan ook waar beide muizen na jouw stap staan.</p>
-      <details class="maze-rules"><summary>Tandwielen, poorten en muizen — zo werkt het</summary><p>Elk tandwiel bedient dezelfde as met vier standen: A → B → C → D → A. Elke keer dat je een tandwielvak opnieuw betreedt, draait de as één stand. Alleen de poort met die letter is open. Een zegel opent de uitgang pas samen met de andere twee; je moet dus terug door de hoofdgang en meerdere poorten gebruiken.</p><p>De muizen zetten na iedere geldige stap of wachtbeurt één stap. Loop niet op hun huidige of volgende vak; ook oversteken door een muis is gevaarlijk. De genummerde rode markeringen tonen hun volgende vak. Tegen een muur of gesloten poort lopen verbruikt geen beurt. Wachten draait het tandwiel niet. De kleine zijnissen in de hoofdgang zijn schuilplaatsen. Een vangst zet het hele doolhof terug bij de ingang.</p></details>
+      `${guideIntro(7)}
       ${helped ? `<p class="aid-note">Hulp actief: ${escape(MAZE_AID)}</p>` : ''}
       <div id="maze-state" class="maze-state" role="status"></div>
       <div id="maze-board" class="maze-board maze-hard" style="grid-template-columns:repeat(${MAZE[0].length},minmax(0,1fr))" aria-label="Doolhof met drie zegels, vier poorten en patrouilles"></div>
-      <p class="maze-legend">${icon('settings')} = as één stand draaien · 1/2/3 = zegel · rode →1 / →2 = volgende muisstap.</p>
+      <p class="maze-legend">${icon('settings')} draait de poorten · rode pijl = volgende muisstap.</p>
       <div class="maze-controls"><button class="secondary" data-maze="0,-1" aria-label="Doolhof omhoog">↑</button><button class="secondary" data-maze="-1,0" aria-label="Doolhof links">←</button><button class="secondary" data-maze="0,1" aria-label="Doolhof omlaag">↓</button><button class="secondary" data-maze="1,0" aria-label="Doolhof rechts">→</button><button class="secondary" data-maze="0,0" aria-label="Doolhof wachten">Wacht</button></div>
       <p id="maze-feedback" role="status">Kies je eerste poort. Wacht met spatie of de Wacht-knop als een muis je route kruist.</p>
       <div class="modal-actions"><button class="secondary" id="maze-reset">Begin opnieuw</button><button class="secondary" id="maze-shop">Hints & hulp</button></div>`,
@@ -687,7 +718,7 @@ export class GameUI {
         audio.play('win');
         this.dialog({
           title: 'Een route door het woud',
-          text: 'Alle drie zegels passen in de uitgang. Je hebt de tandwielstanden én de muizenpatrouilles doorzien. Achter de poort ligt Victors sluiproute.',
+          text: guideFor(7)!.story,
           frame: 17,
           button: 'Achter Victor aan',
           after: () => emit('travel', { id: 8 }),
@@ -782,7 +813,7 @@ export class GameUI {
     this.shell(
       'chimneys',
       'Het geheim van de schoorstenen',
-      `<p>${store.data.assistance.includes(3) ? 'Hulp actief: begin met groen. ' : ''}Vier kleuren. Vier tonen. Elke schoorsteen hoort bij een gekleurd voorwerp. Combineer hun aanwijzingen en speel de kleuren van links naar rechts.</p><div class="chimney-choices">${[2, 0, 3, 1].map((i) => `<button data-chimney="${CHIMNEYS[i].id}" aria-label="${CHIMNEYS[i].name}">${sprite(CHIMNEYS[i].frame)}<strong>${CHIMNEYS[i].name}</strong></button>`).join('')}</div><div class="sequence-slots" id="sequence-slots">${[1, 2, 3, 4].map((i) => `<span>${i}</span>`).join('')}</div><p class="puzzle-feedback" role="status" id="puzzle-feedback">Je gevonden aanwijzingen staan in je dagboek.</p><div class="modal-actions"><button class="secondary" id="puzzle-notes">${icon('book')} Bekijk de aanwijzingen</button><button class="text-button" id="puzzle-reset">Opnieuw</button></div>`,
+      `${guideIntro(3)}${store.data.assistance.includes(3) ? '<p class="aid-note">Hulp actief: begin met groen.</p>' : ''}<div class="chimney-choices">${[2, 0, 3, 1].map((i) => `<button data-chimney="${CHIMNEYS[i].id}" aria-label="${CHIMNEYS[i].name}">${sprite(CHIMNEYS[i].frame)}<strong>${CHIMNEYS[i].name}</strong></button>`).join('')}</div><div class="sequence-slots" id="sequence-slots">${[1, 2, 3, 4].map((i) => `<span>${i}</span>`).join('')}</div><p class="puzzle-feedback" role="status" id="puzzle-feedback">Je gevonden aanwijzingen staan in je dagboek.</p><div class="modal-actions"><button class="secondary" id="puzzle-notes">${icon('book')} Bekijk de aanwijzingen</button><button class="text-button" id="puzzle-reset">Opnieuw</button></div>`,
     );
     const redraw = () =>
       (document.querySelector('#sequence-slots')!.innerHTML = [0, 1, 2, 3]
@@ -813,9 +844,7 @@ export class GameUI {
               audio.play('win');
               this.dialog({
                 title: replay ? 'De volgorde klopt!' : 'Een verborgen doorgang!',
-                text: replay
-                  ? 'De schoorstenen laten opnieuw de juiste melodie horen. Je hebt de vier aanwijzingen goed gecombineerd.'
-                  : 'De schoorstenen laten een melodie horen. Een dakpan schuift opzij en Rinus komt tevoorschijn. Je bewaart het codefragment: het blad wijst de weg.',
+                text: guideFor(3)!.story,
                 frame: 17,
                 after: () => emit('refresh-world'),
               });

@@ -19,7 +19,7 @@ npm run build    # TypeScript-controle en productiebundel in dist/
 npm run preview  # serveer de productiebundel op poort 3000
 ```
 
-Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:strict` controleert de drielevensregel, het wissen van checkpoints, herladen en de nieuwe doolhofroute. `npm run test:interludes` controleert de vier extra proeven, de winkel, menuherstel en mobiele invoer. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests gebruiken een bestaande ontwikkelserver of starten en stoppen zelf een lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
+Het centrale commando **`npm run quality`** controleert opmaak, ESLint, TypeScript, unit-/regressietests, productiebuild en de browserroutes van alle gebieden. `npm run test:gameplay` controleert het eerste hoofdstuk met echte toetsenbordacties, de verkeerde en juiste puzzeloplossing, opslaan/herladen en de mobiele joystick. `npm run test:clear-play` controleert korte introducties, optionele uitleg, labelvrije springvelden en de exacte krattenopstelling op desktop en mobiel. `npm run test:strict` controleert de drielevensregel, het wissen van checkpoints, herladen en de nieuwe doolhofroute. `npm run test:interludes` controleert de vier extra proeven, de winkel, menuherstel en mobiele invoer. `npm run test:campaign` speelt de overige actieproeven en puzzels vanuit hun checkpoints, plus de finale en mobiele platformbesturing. De tests gebruiken een bestaande ontwikkelserver of starten en stoppen zelf een lokale testserver. Een geïnstalleerde Chromium-browser is nodig (`/usr/bin/chromium`); stel indien nodig `CHROMIUM_PATH` in. `SANDER_URL` kan de doel-URL wijzigen. Schermafdrukken komen standaard in `/tmp/sander-kat-qa`, buiten de broncode. De GitHub Actions-configuratie voert dezelfde centrale controle uit zodra dit project in een GitHub-repository wordt gebruikt; de workflow is nog niet op GitHub uitgevoerd.
 
 De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill](docs/professional-development.md) leggen de werkwijze vast. De skill is projectlokaal geplaatst; een globale gebruikersinstallatie was niet mogelijk in de alleen-lezen gebruikersmap van deze Cloudomgeving.
 
@@ -52,16 +52,22 @@ De grote duik moet foutloos: elke balkbotsing herstart de volledige poging en ze
 
 ## Vier extra proeven
 
-De extra proeven staan tussen de bestaande levels, zonder vervanging: havenkraan na 9, krattenmagazijn na 11, spiegellabyrint na 14 en muizenfabriek na 21. Nieuwe spelers doen ze voordat de volgende hoofdproef start. Een eerder voltooide hoofdproef blijft voor oude saves beschikbaar; de extra proeven zijn dan nog via de wereldkaart te bezoeken.
+De extra proeven staan tussen de bestaande levels, zonder vervanging: havenkraan na 9, krattenmagazijn na 11, spiegellabyrint na 14 en het spoorbord na 21. Nieuwe spelers doen ze voordat de volgende hoofdproef start. Een eerder voltooide hoofdproef blijft voor oude saves beschikbaar; de extra proeven zijn dan nog via de wereldkaart te bezoeken.
 
 - **Havenkraan:** vier vrachten hijsen met traagheid, slinger, aangekondigde wind, obstakels en twee bewegende losplaatsen. A/D rijdt, W/S hijst, E grijpt/laat los; op mobiel de joystick en E. Drie fouten herstellen de levens; afgeleverde vrachten blijven tijdens de poging bewaard.
-- **Krattenmagazijn:** vijf kratten in smalle doorgangen. WASD/pijlen of schermknoppen, Z maakt een stap ongedaan. De geverifieerde route vraagt 244 stappen en 68 duwen; een afzonderlijke zoekcontrole bewees dat minder dan 68 duwen niet kan; trekken kan uitsluitend met gekochte hulp, één keer per poging.
+- **Krattenmagazijn:** het aangeleverde Sokoban-voorbeeld, vak voor vak overgenomen met dezelfde muren, startpositie, zeven kratten en zeven doelen, in de eigen geschilderde stijl. WASD/pijlen of schermknoppen, Z maakt een stap ongedaan. Een geverifieerde route gebruikt 65 stappen en 17 duwen; een afzonderlijke A*-zoekcontrole vond 17 als minimum aantal duwen. Dit is geen bewijs van de kortste looproute. Trekken kan uitsluitend met gekochte hulp, één keer per poging.
 - **Spiegellabyrint:** negen draaibare spiegels, drie ontvangers, zeven alarmsensoren. Twee spiegels leiden af. Eén straal moet alle ontvangers in dezelfde proef raken zonder alarm.
-- **Muizenfabriek:** stel drie bandrichtingen en drie vertragingen in met de route en klokfasen als aanwijzingen. Daarna drie pakketten op tijd afstempelen. Het venster is 180 ms breed, met hulp 480 ms. Een misser herstart alleen het huidige pakket.
+- **Het spoorbord:** vervangt de muizenfabriek door een ander puzzeltype. Verbind vijf gelijke symboolparen op een 6×6-bord, zonder kruisingen, en gebruik alle 36 vakken. Een volledige zoekcontrole bewijst één oplossing. Klik/tik aangrenzende vakken of kies met Enter en teken met de pijlen; Z maakt ongedaan. Hulp zet het correcte pootspoor vast en laat vier verbindingen over. De interne save-ID `factory` blijft behouden voor oude voortgang en aankopen.
 
 De denkpuzzels bewaren hun bord tijdens het wisselen naar de winkel of een ander menu. Een browserherlaadbeurt begint de lopende extra proef opnieuw; voltooide proeven, beloningen en gekochte hulp blijven opgeslagen. Elke extra proef geeft eenmaal één visje.
 
 Gevangenis 18 en toren 23 hebben afwisselende lagen die ook met dubbele sprong, Muurklimmen of hulp niet over te slaan zijn. Parcours 20 heeft smallere stammen en grotere tussenruimtes. De gammele stammen van 20 en 24 vallen één seconde na de eerste landing; met hulp na 1,5 seconde. Bij 24 komen daar vleermuizen en een laser bij: lopen is te langzaam, ook met hulp blijft sprinten nodig. De laser vertrekt pas als je zelf gaat bewegen.
+
+## Uitleg en het cadeauspoor
+
+Iedere proef begint met twee of drie korte zinnen. Uitgebreide, gratis regels staan ingeklapt bij het bord of zijn bereikbaar via **Speluitleg** in de missie en het pauzemenu. Bij de springproeven staan geen teksten meer boven de boomstammen; beweging, verkleuring en scheurtjes blijven gammele stammen aankondigen. Gevonden puzzelaanwijzingen blijven wel zichtbaar waar ze nodig zijn om te redeneren.
+
+Korte overwinningsberichten verbinden iedere proef met het verdwenen cadeau. Het dagboek bewaart de echte codebrieven en heeft daarnaast een inklapbare route met gevonden cadeausporen. Dit verandert de finalevoorwaarden, visprijzen, checkpoints en drielevensregel niet.
 
 ## Visjes, hulp en eindscore
 
@@ -128,7 +134,12 @@ src/
   InterludeScene.ts   # havenkraan en toegang tot extra puzzels
   interludes.ts       # invoegplaatsen, doelen en hulp van vier extra proeven
   crane.ts            # slinger-, wind- en losplaatsfysica
-  interlude-puzzles.ts # spiegels, kratten en fabriek: pure spelregels
+  interlude-puzzles.ts # spiegels en kratten: pure spelregels
+  warehouse-board.ts  # exacte Sokoban-referentie en geverifieerde route
+  trail-puzzle.ts     # spoorbordregels en oplossingscontrole
+  trail-puzzle-ui.ts  # spoorbordbediening en tijdelijk bordherstel
+  guide.ts            # korte introducties, volledige regels en cadeaubruggen
+  guide-view.ts       # gedeelde weergave van optionele uitleg
   interlude-puzzle-ui.ts # puzzelbediening en tijdelijk bordherstel
   puzzles.ts          # logische borden, poortdoolhof en medaillonpuzzel
   economy.ts          # visprijzen, beloningen en eindscore

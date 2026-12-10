@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { ensureTestServer } from './test-server.mjs';
-import { MIRROR_SOLUTION, WAREHOUSE_SOLUTION, FACTORY_SOLUTION } from '../src/interlude-puzzles.ts';
+import { MIRROR_SOLUTION, WAREHOUSE_SOLUTION } from '../src/interlude-puzzles.ts';
 const url = process.env.SANDER_URL || 'http://127.0.0.1:3019';
 const stop = await ensureTestServer(url);
 const output = process.env.SANDER_SCREENSHOTS || '/tmp/sander-kat-qa';
@@ -15,7 +15,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1536, height: 1024 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-const before = { mirrors: 15, warehouse: 12, factory: 22 };
+const before = { mirrors: 15, warehouse: 12 };
 async function start(p, id) {
   await p.goto(url);
   await p.locator('#loading.loaded').waitFor({ state: 'attached' });
@@ -34,15 +34,7 @@ async function start(p, id) {
   );
   await p.reload();
   await p.locator('#loading').waitFor({ state: 'hidden' });
-  await p
-    .locator(
-      id === 'mirrors'
-        ? '#mirror-board'
-        : id === 'warehouse'
-          ? '#warehouse-board'
-          : '#factory-board',
-    )
-    .waitFor();
+  await p.locator(id === 'mirrors' ? '#mirror-board' : '#warehouse-board').waitFor();
 }
 const save = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('sander-kat.avontuur.v1')));
 async function shopAndBack(p) {
@@ -65,50 +57,7 @@ async function completeMirrors(p, touch = false) {
   else await p.locator('#mirror-test').click();
 }
 const keys = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
-async function setFactory(p) {
-  for (let i = 0; i < 3; i++) {
-    if (!(await p.locator(`[data-direction="${i}"]`).isDisabled()))
-      await p.locator(`[data-direction="${i}"]`).selectOption(FACTORY_SOLUTION.directions[i]);
-    if (!(await p.locator(`[data-delay="${i}"]`).isDisabled()))
-      await p.locator(`[data-delay="${i}"]`).selectOption(String(FACTORY_SOLUTION.delays[i]));
-  }
-}
-async function stamp(p, touch = false) {
-  const before = await p.locator('#factory-cycles').textContent();
-  for (let attempt = 0; attempt < 5; attempt++) {
-    await p.locator('#factory-run').click();
-    await p.locator('#factory-activate').scrollIntoViewIfNeeded();
-    await p.locator('#factory-activate').focus();
-    const box = await p.locator('#factory-activate').boundingBox();
-    try {
-      await p.waitForFunction(
-        () => {
-          const pointer = parseFloat(document.querySelector('#factory-pointer').style.left);
-          const window = document.querySelector('#factory-window');
-          const left = parseFloat(window.style.left),
-            width = parseFloat(window.style.width);
-          return pointer >= left + width * 0.05 && pointer <= left + width * 0.9;
-        },
-        null,
-        { polling: 10, timeout: 6000 },
-      );
-      if (touch) {
-        await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-      } else await p.keyboard.press('Space');
-    } catch (error) {
-      if (!String(error).includes('Timeout')) throw error;
-    }
-    if (!(await p.locator('#factory-cycles').count())) return;
-    if ((await p.locator('#factory-cycles').textContent()) !== before) return;
-    console.log('Factory retry after narrow window', {
-      touch,
-      before,
-      feedback: await p.locator('#interlude-feedback').textContent(),
-      pointer: await p.locator('#factory-pointer').getAttribute('style'),
-    });
-  }
-  throw Error('Could not stamp within five real timing attempts');
-}
+
 try {
   await start(page, 'mirrors');
   await page.locator('#mirror-test').click();
@@ -150,37 +99,7 @@ try {
   assert.ok((await save(page)).interludes.completed.includes('warehouse'));
   assert.equal((await save(page)).fish, 13);
   console.log(
-    'EXTRA warehouse baseline: complete244step68push route; undo and shop preserve board',
-  );
-
-  await start(page, 'factory');
-  await page.locator('#factory-run').click();
-  assert.match(await page.locator('#interlude-feedback').textContent(), /fase/);
-  await setFactory(page);
-  await stamp(page);
-  assert.match(await page.locator('#factory-cycles').textContent(), /1 \/ 3/);
-  await shopAndBack(page);
-  for (let i = 0; i < 3; i++)
-    assert.equal(
-      await page.locator(`[data-delay="${i}"]`).inputValue(),
-      String(FACTORY_SOLUTION.delays[i]),
-    );
-  assert.match(await page.locator('#factory-cycles').textContent(), /1 \/ 3/);
-  await page.locator('#factory-run').click();
-  await page.locator('#factory-activate').click();
-  assert.match(await page.locator('#interlude-feedback').textContent(), /Te vroeg/);
-  assert.match(await page.locator('#factory-cycles').textContent(), /1 \/ 3/);
-  await page.screenshot({
-    path: `${output}/interlude-factory-desktop.png`,
-    fullPage: true,
-    animations: 'disabled',
-  });
-  await stamp(page);
-  await stamp(page);
-  assert.ok((await save(page)).interludes.completed.includes('factory'));
-  assert.equal((await save(page)).fish, 13);
-  console.log(
-    'EXTRA factory baseline: uniqueplan+three real timed stamps; miss preserves earlier success and shop retains settings',
+    'EXTRA warehouse baseline: exact reference65step17push route; undo and shop preserve board',
   );
 
   const mobile = await browser.newPage({
@@ -229,33 +148,7 @@ try {
     animations: 'disabled',
   });
 
-  await start(mobile, 'factory');
-  await mobile.locator('#interlude-shop').tap();
-  await mobile.locator('#buy-help').tap();
-  await mobile.locator('#inventory-trial').tap();
-  assert.equal(await mobile.locator('[data-direction="0"]').inputValue(), 'N');
-  assert.equal(await mobile.locator('[data-delay="0"]').inputValue(), '2');
-  assert.equal(await mobile.locator('[data-direction="0"]').isDisabled(), true);
-  assert.equal(await mobile.locator('[data-delay="0"]').isDisabled(), true);
-  await setFactory(mobile);
-  await mobile.locator('#factory-timing').scrollIntoViewIfNeeded();
-  await mobile.screenshot({
-    path: `${output}/interlude-factory-mobile.png`,
-    fullPage: true,
-    animations: 'disabled',
-  });
-  await stamp(mobile, true);
-  assert.match(await mobile.locator('#factory-cycles').textContent(), /1 \/ 3/);
-  await mobile.locator('.modal-close').tap();
-  await mobile.locator('[data-action="interact"]').tap();
-  await mobile.locator('#factory-board').waitFor();
-  assert.match(await mobile.locator('#factory-cycles').textContent(), /1 \/ 3/);
-  await stamp(mobile, true);
-  await stamp(mobile, true);
-  assert.ok((await save(mobile)).interludes.completed.includes('factory'));
-  console.log(
-    'EXTRA mobile emulation: touch mirror win/hint+help, warehouse move+undo/help, factory3timedstamps/help+cache',
-  );
+  console.log('EXTRA mobile mirror and warehouse: touch, hint/help, undo and cache PASS');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

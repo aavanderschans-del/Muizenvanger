@@ -13,14 +13,6 @@ import {
   warehouseDeadCorner,
   warehouseFloor,
   warehouseGoals,
-  FACTORY_SOLUTION,
-  freshFactorySettings,
-  planFactory,
-  freshFactoryCycle,
-  startFactoryCycle,
-  advanceFactoryCycle,
-  activateFactory,
-  factoryWindow,
   type MirrorOrientation,
 } from '../src/interlude-puzzles.ts';
 
@@ -56,32 +48,32 @@ test('mirror help corrects two turns but still leaves five required decisions', 
   assert.equal(traceMirrors([]).won, false);
 });
 
-test('five-crate warehouse needs a long baseline route through two interlocking shafts', () => {
+test('the reference warehouse has a complete seven-crate baseline route', () => {
   const state = freshWarehouse();
-  assert.equal(state.crates.length, 5);
-  assert.equal(warehouseGoals.length, 5);
-  assert.ok(WAREHOUSE_SOLUTION.length >= 200);
+  assert.equal(state.crates.length, 7);
+  assert.equal(warehouseGoals.length, 7);
+  assert.ok(WAREHOUSE_SOLUTION.length === 65);
   assert.equal(warehouseWon(state), false);
   for (const step of WAREHOUSE_SOLUTION) {
     const [dx, dy] = vectors[step as keyof typeof vectors];
     assert.notEqual(moveWarehouse(state, dx, dy), 'wall', `illegal step ${state.moves + 1}`);
   }
   assert.equal(warehouseWon(state), true);
-  assert.equal(state.pushes, 68);
+  assert.equal(state.pushes, 17);
   assert.equal(state.pullUsed, false, 'baseline proof cannot use paid help');
   assert.equal(state.moves, WAREHOUSE_SOLUTION.length);
 });
 
 test('warehouse rejects walls, invalid input and blocked double pushes without mutating state', () => {
   const state = freshWarehouse();
-  state.player = WAREHOUSE_BOARD[0].length + 1;
+  state.player = 2 * WAREHOUSE_BOARD[0].length + 1;
   let before = structuredClone(state);
   assert.equal(moveWarehouse(state, -1, 0), 'wall');
   assert.deepEqual(state, before);
   assert.equal(moveWarehouse(state, 1, 1), 'wall');
   assert.deepEqual(state, before);
-  state.player = 5 * 11 + 6;
-  state.crates = [5 * 11 + 7, 5 * 11 + 8, 2 * 11 + 7, 3 * 11 + 7, 4 * 11 + 7];
+  state.player = 6 * 8 + 2;
+  state.crates = [...freshWarehouse().crates];
   before = structuredClone(state);
   assert.equal(moveWarehouse(state, 1, 0), 'wall');
   assert.deepEqual(state, before);
@@ -89,11 +81,11 @@ test('warehouse rejects walls, invalid input and blocked double pushes without m
 
 test('warehouse rescue pull is one-use and ordinary undo can restore its snapshot', () => {
   const state = freshWarehouse();
-  state.player = 7 * 11 + 7;
-  state.crates = [7 * 11 + 6, 2 * 11 + 7, 3 * 11 + 7, 4 * 11 + 7, 5 * 11 + 7];
+  state.player = 7 * 8 + 3;
+  state.crates = [7 * 8 + 2, ...freshWarehouse().crates.slice(1)];
   const before = structuredClone(state);
   assert.equal(moveWarehouse(state, 1, 0, true), 'pull');
-  assert.equal(state.crates.includes(7 * 11 + 7), true);
+  assert.equal(state.crates.includes(7 * 8 + 3), true);
   assert.equal(state.pullUsed, true);
   const after = structuredClone(state);
   assert.equal(moveWarehouse(state, 1, 0, true), 'wall');
@@ -106,74 +98,6 @@ test('warehouse warns about actual floor corners, never goals or walls', () => {
   assert.equal(warehouseFloor(-1), false);
   assert.equal(warehouseFloor(0), false);
   assert.equal(warehouseDeadCorner(0), false);
-  assert.equal(warehouseDeadCorner(1 * 11 + 9), true);
+  assert.equal(warehouseDeadCorner(1 * 8 + 5), true);
   for (const goal of warehouseGoals) assert.equal(warehouseDeadCorner(goal), false);
-});
-
-test('factory has exactly one route and clock plan among all 4096 settings', () => {
-  assert.equal(planFactory(freshFactorySettings()).valid, false);
-  const solution = planFactory(FACTORY_SOLUTION);
-  assert.equal(solution.valid, true);
-  assert.equal(solution.ticks, 18);
-  let winners = 0;
-  const directions = ['N', 'E', 'S', 'W'] as const;
-  for (let code = 0; code < 4096; code++) {
-    let n = code;
-    const next = () => {
-      const digit = n % 4;
-      n = Math.floor(n / 4);
-      return digit;
-    };
-    const settings = {
-      directions: [directions[next()], directions[next()], directions[next()]],
-      delays: [next(), next(), next()],
-    };
-    if (planFactory(settings).valid) winners++;
-  }
-  assert.equal(winners, 1);
-  const malformed = structuredClone(FACTORY_SOLUTION);
-  malformed.delays[0] = NaN;
-  assert.equal(planFactory(malformed).valid, false);
-});
-
-test('factory early, late and missed inputs fail the current cycle without losing earlier successes', () => {
-  const state = freshFactoryCycle();
-  assert.equal(startFactoryCycle(state, freshFactorySettings()), false);
-  assert.equal(startFactoryCycle(state, FACTORY_SOLUTION), true);
-  assert.equal(startFactoryCycle(state, FACTORY_SOLUTION), false, 'cannot reset a running timer');
-  advanceFactoryCycle(state, 1);
-  assert.equal(activateFactory(state), false);
-  assert.equal(state.status, 'miss');
-  assert.equal(startFactoryCycle(state, FACTORY_SOLUTION), true);
-  advanceFactoryCycle(state, factoryWindow(state).center);
-  assert.equal(activateFactory(state), true);
-  assert.equal(state.successes, 1);
-  assert.equal(startFactoryCycle(state, FACTORY_SOLUTION), true);
-  advanceFactoryCycle(state, 4);
-  assert.equal(state.status, 'miss');
-  assert.equal(state.successes, 1);
-  for (let i = 1; i < 3; i++) {
-    assert.equal(startFactoryCycle(state, FACTORY_SOLUTION), true);
-    advanceFactoryCycle(state, factoryWindow(state).center);
-    assert.equal(activateFactory(state), true);
-  }
-  assert.equal(state.status, 'won');
-  assert.equal(state.successes, 3);
-  assert.equal(startFactoryCycle(state, FACTORY_SOLUTION), false);
-  assert.equal(activateFactory(state), false);
-});
-
-test('factory help widens a 180 ms window to 480 ms but keeps its timing requirement', () => {
-  const state = freshFactoryCycle();
-  assert.equal(factoryWindow(state).radius, 0.09);
-  assert.equal(factoryWindow(state, true).radius, 0.24);
-  startFactoryCycle(state, FACTORY_SOLUTION);
-  advanceFactoryCycle(state, factoryWindow(state).center + 0.15, true);
-  assert.equal(activateFactory(state, true), true);
-  startFactoryCycle(state, FACTORY_SOLUTION);
-  advanceFactoryCycle(state, NaN, true);
-  advanceFactoryCycle(state, -2, true);
-  assert.equal(state.elapsed, 0);
-  advanceFactoryCycle(state, factoryWindow(state, true).center + 0.3, true);
-  assert.equal(activateFactory(state, true), false);
 });

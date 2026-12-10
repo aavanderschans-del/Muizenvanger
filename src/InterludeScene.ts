@@ -3,6 +3,7 @@ import { INTERLUDES, isInterludeId, type InterludeId } from './interludes';
 import { store, emit, hasInterludeHelp } from './state';
 import { controls } from './controls';
 import { audio } from './audio';
+import { guideFor } from './guide';
 import { CRANE, advanceCrane, createCraneState, craneHook, craneDock, craneWeather } from './crane';
 
 const CARGO_COLORS = [0xe3b767, 0x7d9d65, 0x72a3bd, 0xc37962];
@@ -57,9 +58,12 @@ export class InterludeScene extends Phaser.Scene {
     this.focus = this.add.ellipse(235, 450, 1, 1, 0xffffff, 0);
     if (this.interludeId === 'crane') this.createCrane();
     else {
-      const art = { mirrors: 1, warehouse: 3, factory: 2 }[this.interludeId];
-      if (this.textures.exists('interludeArt'))
-        this.add.image(768, 500, 'interludeArt', art).setDisplaySize(600, 600);
+      if (this.interludeId === 'factory')
+        this.add.image(768, 500, 'sprites', 17).setDisplaySize(540, 540);
+      else if (this.textures.exists('interludeArt'))
+        this.add
+          .image(768, 500, 'interludeArt', this.interludeId === 'mirrors' ? 1 : 3)
+          .setDisplaySize(600, 600);
       this.add
         .text(768, 240, meta.name, {
           fontFamily: 'Fraunces',
@@ -88,7 +92,8 @@ export class InterludeScene extends Phaser.Scene {
     if (this.interludeId === 'crane') {
       emit('dialog', {
         title: meta.name,
-        text: 'Vier kwetsbare vrachten wachten links op de kade. A/D verplaatst de kraan; W haalt de haak op en S laat hem zakken. Op mobiel stuur je met de joystick. E grijpt of laat los. Kom langzaam bij de kist, hijs ruim boven de stapels en rem vóór het verlichte dek. Laat pas los als de last laag, gecentreerd en rustig hangt. De laatste twee boten bewegen. Windstoten worden aangekondigd. Een botsing of harde landing breekt de vracht; na drie fouten krijg je drie nieuwe levens. Afgeleverde vrachten blijven bewaard tijdens je poging.',
+        text: guideFor('crane')!.brief,
+        details: guideFor('crane')!.details,
         frame: 22,
         button: 'Aan de kraan',
       });
@@ -259,7 +264,7 @@ export class InterludeScene extends Phaser.Scene {
           : 'Hijs boven de stapels; rem vóór het dek';
     emit(
       'challenge-hud',
-      `<strong>${meta.name}</strong><p>Vracht ${this.crane.delivered} / 4 · ${this.crane.health} levens · ${this.crane.attached ? 'Last vast' : 'Lege haak'}</p><small>${wind}</small><p>A/D rijden · W/S hijsen · E grijpen/loslaten${helped ? ' · Gekochte hulp actief' : ''}</p>`,
+      `<strong>${meta.name}</strong><p>Vracht ${this.crane.delivered} / 4 · ${this.crane.health} levens · ${this.crane.attached ? 'Last vast' : 'Lege haak'}</p><small>${wind}</small>${helped ? '<p>Gekochte hulp actief</p>' : ''}`,
     );
     const dock = craneDock(this.crane);
     emit('map', {
@@ -282,7 +287,7 @@ export class InterludeScene extends Phaser.Scene {
     const meta = INTERLUDES.find((item) => item.id === 'crane')!;
     emit('dialog', {
       title: 'Vier vrachten veilig aan wal!',
-      text: 'De havenmeester overhandigt de kraanbrief en één visje. Je hebt de wind en de slingerende lasten getemd. De route naar de visdieven is vrij.',
+      text: `${guideFor('crane')!.story} ${meta.reward}.`,
       frame: 22,
       button: 'Verder op jacht',
       after: () => emit('travel', { id: meta.before }),

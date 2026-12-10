@@ -27,7 +27,7 @@ export const INTERLUDES: {
     name: 'Het krattenmagazijn',
     chapter: 2,
     before: 12,
-    goal: 'Schuif vijf kratten naar hun gemarkeerde plaatsen zonder jezelf in te sluiten.',
+    goal: 'Schuif zeven kratten naar hun gemarkeerde plaatsen zonder jezelf in te sluiten.',
     hint: INTERLUDE_PUZZLE_HINTS.warehouse,
     aid: INTERLUDE_PUZZLE_AID.warehouse,
     reward: 'De magazijnsleutel en één visje',
@@ -44,13 +44,13 @@ export const INTERLUDES: {
   },
   {
     id: 'factory',
-    name: 'De muizenfabriek',
+    name: 'Het spoorbord',
     chapter: 4,
     before: 22,
-    goal: 'Bouw de juiste machineketen en activeer haar drie keer op het juiste moment.',
+    goal: 'Verbind gelijke tekens en vul het spoorbord zonder kruisingen.',
     hint: INTERLUDE_PUZZLE_HINTS.factory,
     aid: INTERLUDE_PUZZLE_AID.factory,
-    reward: 'De fabriekspas en één visje',
+    reward: 'Het laatste routefragment en één visje',
   },
 ];
 export function isInterludeId(value: unknown): value is InterludeId {
