@@ -25,6 +25,10 @@ De [projectafspraken](AGENTS.md) en [herbruikbare professional-development-skill
 
 Stop de ontwikkelserver voordat je `npm run preview` start. Om de game te publiceren kun je de inhoud van `dist/` aanbieden met iedere statische webhost. Serveer vanaf de hoofdroute `/`. De gewone `dist/index.html` heeft HTTP(S) nodig. De zelfstandige versie hieronder kun je wel direct als lokaal bestand openen.
 
+## Publiceren via Netlify
+
+Importeer deze GitHub-repository in Netlify en kies branch `main`. `netlify.toml` stelt Node 22, de webbuild en publicatiemap `dist` in. De online build laat de losse download-HTML weg; de gewone game start via `index.html`. Nieuwe pushes naar `main` kunnen daarna automatisch worden gepubliceerd. Voortgang blijft lokaal gekoppeld aan browser en websiteadres.
+
 ## Spelen zonder portaal of installatie
 
 Iedere build maakt ook **`dist/Sander-Kat.html`**. Dat ene bestand bevat de engine, wereld, sprites, lettertypen en licenties. Download het, sla het op en open het in Chrome of Edge; een account, webserver of installatie is niet nodig. Dit is de handige fallback als een Cloud-preview toegang weigert.
